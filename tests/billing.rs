@@ -364,3 +364,19 @@ async fn affording_a_server_needs_its_setup_fee_first_hour_and_minimum_balance(
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_billing_command_settles_due_servers(app: Application) -> laravel::Result<()> {
+    let user = customer(10).await?;
+    let server = billed_server(&user, Credits::from_credits(73)).await?;
+    app.travel(2.hours());
+
+    app.command("billing:run")
+        .await
+        .assert_successful()
+        .assert_output_contains("Hours charged");
+
+    assert_eq!(charged(&server).await?, Credits::from_units(300));
+
+    Ok(())
+}

@@ -26,7 +26,7 @@ export interface SharedProps {
     name: string;
     branding: Branding;
     auth: { user: AuthUser | null };
-    notifications: { unread_count: number };
+    notifications: { unread_count: number; recent: AppNotification[] };
     status: string | null;
 }
 
@@ -60,7 +60,43 @@ export interface Paginator<T> {
     total: number;
 }
 
-export type ServerStatus = 'installing' | 'install_failed' | 'active' | 'suspended' | 'cancelled' | 'deleting';
+export type ServerStatus =
+    | 'installing'
+    | 'install_failed'
+    | 'active'
+    | 'suspended'
+    | 'cancelled'
+    | 'deleting'
+    | 'terminated';
+
+export type SuspensionReason = 'insufficient_credits' | 'admin';
+
+export type NotificationLevel = 'info' | 'success' | 'warning' | 'danger';
+
+export interface AppNotification {
+    id: number;
+    kind: string;
+    level: NotificationLevel;
+    title: string;
+    body: string | null;
+    url: string | null;
+    read_at: string | null;
+    created_at: string;
+}
+
+export type TransactionKind = 'deposit' | 'admin_adjustment' | 'purchase' | 'setup_fee' | 'server_charge' | 'refund';
+
+/** A credit ledger entry as the billing pages list it. */
+export interface LedgerEntry {
+    id: number;
+    amount: Credits;
+    amount_formatted: string;
+    balance_after_formatted: string;
+    kind: TransactionKind;
+    description: string;
+    server: string | null;
+    created_at: string;
+}
 
 export interface ServerSummary {
     uuid: string;

@@ -24,6 +24,11 @@ const styles: Record<ServerStatus, { label: string; classes: string; dot: string
         classes: 'border-destructive/30 bg-destructive/10 text-destructive',
         dot: 'bg-destructive animate-pulse',
     },
+    terminated: {
+        label: 'Terminated',
+        classes: 'border-destructive/30 bg-destructive/10 text-destructive',
+        dot: 'bg-destructive',
+    },
 };
 
 const style = computed(() => styles[props.status] ?? styles.cancelled);
