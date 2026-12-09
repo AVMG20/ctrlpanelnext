@@ -38,19 +38,19 @@ defineProps<{ status?: string | null }>();
             <InputError :message="errors.email" />
         </div>
         <div class="grid gap-2">
-            <div class="flex items-center justify-between">
-                <Label for="password">Password</Label>
-                <Link href="/forgot-password" class="text-xs text-muted-foreground hover:text-foreground">
-                    Forgot password?
-                </Link>
-            </div>
+            <Label for="password">Password</Label>
             <Input id="password" name="password" type="password" autocomplete="current-password" required />
             <InputError :message="errors.password" />
         </div>
-        <Label class="flex items-center gap-2 font-normal">
-            <Checkbox name="remember" value="1" />
-            Remember me
-        </Label>
+        <div class="flex items-center justify-between">
+            <Label class="flex items-center gap-2 font-normal">
+                <Checkbox name="remember" value="1" />
+                Remember me
+            </Label>
+            <Link href="/forgot-password" class="text-xs text-muted-foreground hover:text-foreground">
+                Forgot password?
+            </Link>
+        </div>
         <Button type="submit" class="w-full" :disabled="processing">
             <LoaderCircle v-if="processing" class="animate-spin" />
             Log in
