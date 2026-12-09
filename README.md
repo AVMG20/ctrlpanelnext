@@ -1,34 +1,57 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# CtrlPanel Next
 
-## About Laravel
+The next version of [ctrlpanel.gg](https://ctrlpanel.gg): a credit-based game server store, a billing system with hourly pro-rated charges, and its own game server panel. The panel runs game servers as Docker containers on the same host it is installed on, from data-driven game templates (like Pterodactyl eggs).
 
-Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+Built with [Laravel for Rust](https://laravel.com/rust/docs), Inertia, Vue 3, Tailwind CSS, and shadcn-vue. It ships as a single binary.
 
-- [Simple, fast routing engine](https://laravel.com/rust/docs/routing).
-- Modern frontends in React or Vue with [Inertia](https://laravel.com/rust/docs/inertia).
-- Expressive [request validation](https://laravel.com/rust/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/rust/docs/session) and [cache](https://laravel.com/rust/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/rust/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/rust/docs/migrations).
-- [Robust background job processing](https://laravel.com/rust/docs/queues).
-- [Concurrent task management](https://laravel.com/rust/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/rust/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/rust/docs/broadcasting).
+## Running locally
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Requirements: a recent stable Rust toolchain and Node.js 22+. Docker is needed for running game servers.
 
-## Learning Laravel
+```sh
+cp .env.example .env          # then set APP_KEY, e.g. with `cargo run -- key:generate`
+npm install
+cargo run -- migrate
+cargo run -- db:seed          # demo store: 5 games, 15 plans, addons, users
+npm run dev                   # app server, queue worker, and Vite
+```
 
-Laravel for Rust has extensive and thorough [documentation](https://laravel.com/rust/docs), making it a breeze to get started with the framework. If you're new to Laravel for Rust, start with the [installation guide](https://laravel.com/rust/docs/installation).
+Log in as `admin@example.com` or `demo@example.com` with the password `password`.
 
-## Code of Conduct
+Mail goes to [Mailpit](https://mailpit.axllent.org) on `127.0.0.1:1025` by default (web UI on port 8025). Set `MAIL_MAILER=log` to write mail to the log instead.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## SQLite or PostgreSQL
 
-## Security Vulnerabilities
+SQLite is the default, so the whole app is one binary plus one database file:
 
-Please review [our security policy](https://github.com/laravel/rust/security/policy) on how to report security vulnerabilities.
+```ini
+DB_CONNECTION=sqlite
+DATABASE_URL=sqlite://storage/app/database.sqlite?mode=rwc&journal_mode=wal&busy_timeout=5000
+```
+
+To use PostgreSQL instead:
+
+```ini
+DB_CONNECTION=postgres
+DATABASE_URL=postgres://postgres@127.0.0.1/ctrlpanel
+```
+
+Every migration and query is portable between the two.
+
+## Checks
+
+```sh
+cargo fmt
+cargo clippy --all-targets
+cargo test                    # SQLite, no services needed
+TEST_DATABASE_URL=postgres://postgres@127.0.0.1/ctrlpanel_test cargo test
+npm run types:check
+npm run check
+npm run build
+```
+
+See `AGENTS.md` for the project layout and domain rules.
 
 ## License
 
-Laravel for Rust is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+MIT, see `LICENSE.md`.
