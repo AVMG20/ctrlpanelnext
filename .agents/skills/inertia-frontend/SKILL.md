@@ -1,47 +1,99 @@
 ---
 name: inertia-frontend
-description: Builds Inertia v3, React, TypeScript, and Tailwind frontend pages and forms in a Laravel for Rust application. Use when creating or editing files under resources/js/, resources/css/, resources/views/, or wiring Inertia responses and shared props.
+description: Builds Inertia v3, Vue 3, TypeScript, shadcn-vue, and Tailwind v4 frontend pages, layouts, and forms in this Laravel for Rust application. Use when creating or editing files under resources/js/, resources/css/, resources/views/, or wiring Inertia responses and shared props.
 ---
 
-# Inertia Frontend (React + TypeScript + Vite Plus)
+# Inertia Frontend (Vue 3 + TypeScript + shadcn-vue + Vite Plus)
 
-Consult `<docs>/inertia.md` (via `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`) for Laravel for Rust's server-side Inertia integration (rendering, deferred/live props, flash data, error pages, SSR, and testing). For client-side Inertia v3 APIs (`@inertiajs/react`, `<Form>`, `useForm`, persistent layouts, manual visits, scroll management), you can also consult the official Inertia docs at https://inertiajs.com/docs/v3—just note that server-side examples there are written in Laravel PHP, so always check the installed `<docs>/inertia.md` for the Rust API.
+Consult `<docs>/inertia.md` (via `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`) for the server-side Inertia API (rendering, deferred/live props, flash data, error pages, SSR, testing). For client-side Inertia v3 APIs (`@inertiajs/vue3`, `<Form>`, `useForm`, persistent layouts, manual visits) use https://inertiajs.com/docs/v3 and pick the **Vue** tab; server examples there are Laravel PHP, so always check the installed `<docs>/inertia.md` for the Rust API.
 
 ## Layout
 
-- `resources/js/app.tsx` — Inertia client entry point.
-- `resources/js/pages/` — Page components matching `inertia::render("Posts/Index", ...)` → `resources/js/pages/Posts/Index.tsx`.
-- `resources/js/pages/Error.tsx` — Custom Inertia error page.
-- `resources/views/app.html` — Root HTML template.
-- `resources/css/app.css` — Tailwind CSS v4 entry point.
-- `src/http/middleware/handle_inertia_requests.rs` — Shared props, root view, error page, and asset versioning.
+| Path | What it holds |
+| --- | --- |
+| `resources/js/app.ts` | Inertia entry. `@inertiajs/vite` injects the page resolver (`./pages/**/*.vue`) and builds the SSR bundle from this file. |
+| `resources/js/pages/` | Page components: `inertia::render("Servers/Index", ..)` → `pages/Servers/Index.vue`. `Error.vue` renders error pages. |
+| `resources/js/layouts/` | `StoreLayout` (public storefront), `AuthLayout` (login/register/reset), `AppLayout` (customer dashboard, sidebar), `AdminLayout` (admin sidebar), `ServerLayout` (per-server header + tabs, nested in `AppLayout`). |
+| `resources/js/components/` | App components (`AppLogo`, `BalancePill`, `NotificationBell`, `UserMenu`, `ThemeToggle`, `EmptyState`, `PageHeader`, `ServerStatusBadge`, `ProductCard`, `PaginationLinks`, `AdminTable`, `InputError`, `SidebarNav`, `AppToaster`). |
+| `resources/js/components/ui/` | shadcn-vue components (generated; see below). |
+| `resources/js/lib/` | `utils.ts` (`cn`), `credits.ts` (`formatCredits`, `formatMemory`, `formatCpu`), `navigation.ts` (`isActive`), `appearance.ts` (dark/light), `flash.ts` (flash → toast). |
+| `resources/js/types/` | `index.ts` (shared types), `inertia.d.ts` (types `usePage().props` and `flash`), `vue-shim.d.ts`. |
+| `resources/css/app.css` | Tailwind v4 entry and **all** theme tokens. |
+| `resources/views/app.html` | Root view (MiniJinja). Sets `class="dark"` and `data-theme` from `page.props.branding.theme`. |
+| `src/http/middleware/handle_inertia_requests.rs` | Shared props. |
 
-Put reusable components in `resources/js/components/`, layouts in `resources/js/layouts/`, and shared types in `resources/js/types/`. Keep types used by only one page in the page file.
+Put shared types in `resources/js/types/index.ts`; keep types used by one page in that page. `<script setup>` can't export, so put exported interfaces in `types/`.
 
-## Backend-to-Frontend Conventions
+## Pages and layouts
 
-- Render pages from `web` routes using `inertia::render("Resource/Page", props! { ... })`. Inertia routes must run `HandleInertiaRequests` (registered on the `web` middleware group in `src/app.rs`).
-- Pass only the props the page needs—avoid dumping sensitive columns (like password hashes or tokens) into serialized props.
-- Use `HandleInertiaRequests::share` for shared props, such as an authenticated user summary or the app name.
-- For a one-time message after a form submission, call `inertia::flash` before returning the redirect. Read the message from `usePage().flash` and check its type before rendering it, for example with `typeof toast === 'string'`.
-- The starter's `props.status` comes from session flash, such as a notice set with `Redirect::with` before Inertia middleware runs. See `inertia.md#expired-pages` in the installed docs for that pattern.
-- Return `redirect!(...)` or `Redirect::to(...)` after `POST`/`PUT`/`PATCH`/`DELETE` handlers so Inertia follows the redirect cleanly. Validation errors automatically redirect back with errors attached to the form.
+- Every page is `<script setup lang="ts">` with typed `defineProps<{ .. }>()` matching the Rust `props! { .. }` payload exactly (snake_case keys).
+- Apply a persistent layout with `defineOptions({ layout: AppLayout })`. Server pages nest: `defineOptions({ layout: [AppLayout, ServerLayout] })`. `ServerLayout` reads the `server: ServerSummary` prop, so every `Server/*` page must receive it.
+- Every layout renders `<AppToaster />` once. Don't add another toaster.
+- Store pages may pass `categories: { name, slug }[]`; `StoreLayout` turns them into nav links.
+- Frontend URLs used by the scaffold: `/`, `/store/{category}`, `/store/{category}/{product}`, `/checkout/{product}`, `/dashboard`, `/servers`, `/servers/{uuid}[/files|/backups|/network|/startup|/settings]`, `/billing`, `/account`, `/admin[/users|/categories|/products|/addons|/game-templates|/servers|/allocations|/settings]`, `/login`, `/register`, `/logout` (POST), `/forgot-password`, `/reset-password`.
 
-## React, Inertia v3 & Tailwind v4 Conventions
+## Shared props and types
 
-- Type every page component's props explicitly to match the Rust `props! { ... }` payload.
-- Always use Inertia's `<Link>` component (not `<a>` tags) for internal links so navigation stays client-side.
-- Prefer Inertia's `<Form>` component from `@inertiajs/react` for form submissions (it handles CSRF, validation errors, `processing`, and resets cleanly). Use `useForm` only when you need programmatic control, and never submit raw `<form>` elements without Inertia.
-- Always handle the initial `undefined` state with a loading or skeleton state when rendering deferred props.
-- Configure Tailwind CSS v4 theme tokens in `resources/css/app.css` with `@import "tailwindcss";` and `@theme` (do not create a `tailwind.config.js`). Avoid deprecated v3 utilities (`bg-opacity-*` → `bg-blue-500/50`, `flex-shrink-*` → `shrink-*`, `flex-grow-*` → `grow-*`), prefer `gap-*` over margins for spacing between siblings, and match existing `dark:` variants if the app supports dark mode.
-- If SSR is enabled, keep initial server and client renders identical—pass timestamps, locale, or random values from Rust props, or initialize browser-only state inside `useEffect`.
-- If frontend changes aren't appearing or you hit a Vite manifest error, run `npm run build` (or ensure `npm run dev` is running).
+`usePage().props` is typed through `types/inertia.d.ts` (`InertiaConfig.sharedPageProps = SharedProps`):
 
-## Verification Commands
+```ts
+{ name, branding: { store_name, logo_url, icon_url, favicon_url, theme }, auth: { user: AuthUser | null }, notifications: { unread_count }, status }
+```
+
+Treat shared props as possibly missing on `Error.vue` (use `?.`). `Paginator<T>` mirrors the Rust paginator JSON (`data`, `links`, `current_page`, ...); render links with `PaginationLinks`.
+
+## Money (credits)
+
+Credits are integers in thousandths (1 credit = 1000 units), typed `Credits`. Never do float math on them. Display either the `*_formatted` string the backend sends or `formatCredits(units)` (`12345` → `"12.345"`, `-1500` → `"-1.500"`). Client-side totals are display estimates only; the server's quote is authoritative.
+
+## Flash messages and toasts
+
+Flash from Rust with one of four keys and a string: `inertia::flash("success", "Server created.")?` (also `"error"`, `"warning"`, `"info"`). `lib/flash.ts` (registered once in `app.ts`) turns them into vue-sonner toasts. Session `status` (set with `Redirect::with("status", ..)`) arrives as the shared `status` prop; auth pages render it inline.
+
+## Forms and links
+
+- Use `<Link>` from `@inertiajs/vue3` for every internal link; `method="post" as="button"` (or `router.post`) for non-GET actions.
+- Prefer `<Form action="/x" method="post" v-slot="{ errors, processing }">` with named inputs; show errors with `<InputError :message="errors.field" />`. Use `useForm` only when you need programmatic state.
+- shadcn `Input`/`Checkbox` forward `name`, so they work inside `<Form>`.
+- Deferred props: wrap with `<Deferred data="stats"><template #fallback><Skeleton /></template>..</Deferred>` and handle `undefined`.
+- Admin-authored HTML (`content_before`, `content_after`, store header/footer) is rendered with `v-html` inside `class="store-content"`.
+
+## Theme
+
+All colors are CSS variables in `resources/css/app.css`, mapped to Tailwind with `@theme inline` (`bg-primary`, `text-muted-foreground`, `bg-success/10`, `text-warning`, `bg-sidebar`, ...). Tokens: shadcn v4 set plus `--success`, `--warning`, `--info` (+ `-foreground`), `--tooltip`, `--tooltip-foreground`, `--glow`. Fonts: `font-sans` (Inter), `font-heading` (Space Grotesk; `h1`–`h4` use it), `font-mono`. Utilities: `glow-primary`, `text-gradient-primary`, `bg-hero-gradient`, `bg-grid`.
+
+- Dark is the default (`class="dark"` on `<html>`); light mode removes it. `useAppearance()` toggles and persists in `localStorage`.
+- Presets via `data-theme` on `<html>`: `violet` (default), `emerald`, `crimson`, `amber`, `ocean`. A preset only overrides accent tokens (`--primary`, `--ring`, `--accent`, `--glow`, `--chart-1`, `--sidebar-primary`, ...) in both modes. The backend picks the preset from the `branding` setting. To add a preset, add a `[data-theme='x']` block and a `.dark[data-theme='x']` block in the same order as the existing ones, and add it to the `ThemePreset` type.
+- Never hardcode colors (`bg-zinc-900`, hex values) in pages; use tokens.
+
+## shadcn-vue components
+
+`components.json` targets `resources/js/components/ui` (style new-york, icons from `@lucide/vue`, the maintained successor of `lucide-vue-next`). Add components with:
 
 ```sh
-npm run types:check   # TypeScript typecheck (tsc --noEmit)
-npm run check         # Vite Plus lint/format check
-npm run build         # Production frontend build
-npm run build:ssr     # Production client + SSR build
+npx shadcn-vue@latest add <name> --yes && npm run ui:fix && npm run check:fix
 ```
+
+`ui:fix` rewrites the CLI's broken `from "cn"` import to `@/lib/utils`. Treat `ui/` as generated: don't put colors or app behavior in it. Toast (sonner) and tooltip colors are set by **unlayered** rules at the end of `app.css` (unlayered CSS beats Tailwind utilities and the inline sonner variables), and `AppToaster.vue` sets position, `rich-colors`, `close-button`, and the theme, so regenerating `ui/sonner` or `ui/tooltip` can't reset them. Change toast/tooltip colors only in `app.css`.
+
+## Tailwind v4
+
+- Configure tokens in `app.css` with `@theme` (no `tailwind.config.js`).
+- Avoid deprecated v3 utilities (`bg-opacity-*` → `bg-primary/50`, `flex-shrink-*` → `shrink-*`, `flex-grow-*` → `grow-*`), and prefer `gap-*` over margins between siblings.
+- Use `tabular-nums` for numbers that update or align (balances, prices, resource usage).
+
+## SSR
+
+`npm run build:ssr` builds `bootstrap/ssr/app.js` from `app.ts` (the Inertia Vite plugin wraps it). Keep initial server and client renders identical: guard `window`, `document`, and `localStorage` access (see `lib/appearance.ts`), and pass times and locale-sensitive values from Rust props when they must match.
+
+## Verification
+
+```sh
+npm run types:check   # vue-tsc --noEmit
+npm run check         # Vite Plus format + lint + type-aware checks
+npm run check:fix     # format and autofix
+npm run build         # production client build
+npm run build:ssr     # client + SSR build
+```
+
+If frontend changes don't show up or you hit a Vite manifest error, run `npm run build` (or keep `npm run dev` running).
