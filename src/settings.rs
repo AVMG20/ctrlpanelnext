@@ -4,7 +4,6 @@
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::billing::Credits;
 use crate::models::SettingGroup;
 
 /// The store's identity, shared with every page as the `branding` prop.
@@ -59,23 +58,26 @@ impl SettingGroup for StoreContent {
     const KEY: &'static str = "store";
 }
 
+/// The hourly billing rules.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Billing {
-    /// How long a server keeps running after its owner's balance can't cover it.
-    pub grace_period_hours: u32,
-    /// How long a suspended server is kept before it's deleted.
-    pub delete_after_suspended_days: u32,
-    /// Customers are warned once their balance drops below this.
-    pub low_balance_threshold: Credits,
+    /// How many days a server suspended for unpaid credits is kept before it's terminated.
+    pub grace_period_days: u32,
+    /// Customers are warned once their balance covers fewer than this many hours of their
+    /// servers.
+    pub low_balance_warning_hours: u32,
+    /// How many hours of a new server's cost a customer must hold beyond its setup fee and first
+    /// hour before they may buy it.
+    pub minimum_balance_hours: u32,
 }
 
 impl Default for Billing {
     fn default() -> Self {
         Self {
-            grace_period_hours: 24,
-            delete_after_suspended_days: 7,
-            low_balance_threshold: Credits::from_credits(5),
+            grace_period_days: 7,
+            low_balance_warning_hours: 24,
+            minimum_balance_hours: 0,
         }
     }
 }

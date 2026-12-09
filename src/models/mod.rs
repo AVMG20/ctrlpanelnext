@@ -26,6 +26,6 @@ pub use product::{Product, ProductFactory};
 pub use product_option::{
     OptionKind, ProductOption, ProductOptionFactory, ProductOptionValue, ProductOptionValueFactory,
 };
-pub use server::{Server, ServerFactory, ServerPolicy, ServerStatus};
+pub use server::{Server, ServerFactory, ServerPolicy, ServerStatus, SuspensionReason};
 pub use setting::{Setting, SettingGroup};
 pub use user::{AdminPolicy, User, UserFactory};

@@ -22,6 +22,8 @@ pub struct User {
     /// A cache of the ledger's running total, only ever written by `billing::ledger`.
     #[default]
     pub balance: Credits,
+    /// When the user was last warned that their balance is running out, so warnings don't repeat.
+    pub low_balance_warned_at: Option<Timestamp>,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
     pub created_at: Timestamp,

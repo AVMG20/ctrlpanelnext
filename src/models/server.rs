@@ -24,6 +24,17 @@ pub enum ServerStatus {
     Suspended,
     Cancelled,
     Deleting,
+    /// Ended by billing after a suspension outlasted the grace period.
+    Terminated,
+}
+
+/// Why a server is suspended. Only servers suspended for unpaid credits resume on their own once
+/// the balance covers them again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum SuspensionReason {
+    InsufficientCredits,
+    Admin,
 }
 
 #[model(route_key = "uuid")]
@@ -50,8 +61,14 @@ pub struct Server {
     pub configuration: Json<Configuration>,
     pub image: String,
     pub container_id: Option<String>,
+    /// Where the current billing run starts: charges are cumulative from here, so hourly
+    /// settlements never drift. Resuming after a suspension starts a new run.
+    pub billing_started_at: Option<Timestamp>,
+    /// How far the server is prepaid.
     pub billed_until: Option<Timestamp>,
     pub suspended_at: Option<Timestamp>,
+    pub suspension_reason: Option<SuspensionReason>,
+    pub termination_warned_at: Option<Timestamp>,
     pub cancelled_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -130,6 +147,11 @@ impl ServerFactory {
     }
 
     pub fn suspended(self) -> Self {
-        self.state(|server, _| server.status(ServerStatus::Suspended).suspended_at(laravel::now()))
+        self.state(|server, _| {
+            server
+                .status(ServerStatus::Suspended)
+                .suspended_at(laravel::now())
+                .suspension_reason(SuspensionReason::InsufficientCredits)
+        })
     }
 }
