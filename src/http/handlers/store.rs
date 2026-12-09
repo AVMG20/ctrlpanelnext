@@ -1,26 +1,35 @@
 pub mod categories;
 pub mod products;
 
+use laravel::auth::Auth;
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::storage;
 use serde::Serialize;
 
 use crate::billing::Credits;
-use crate::models::{Category, Product, Setting};
-use crate::settings::Branding;
+use crate::billing::pricing::prorated_cost;
+use crate::models::{AdminPolicy, Category, Product, Setting, User};
+use crate::settings::{Branding, StoreContent};
 
 pub async fn index() -> laravel::Result<Page> {
     let categories = Category::query()
         .filter(Category::is_visible.eq(true))
         .with_count(Category::products.query(|products| products.filter(Product::is_listed())))
+        .with_min(
+            Category::products.query(|products| products.filter(Product::is_listed())),
+            Product::price_per_month,
+        )
         .order_by(Category::sort_order)
         .order_by(Category::id)
         .get()
-        .await?
-        .iter()
-        .map(CategorySummary::from)
-        .collect::<Vec<_>>();
+        .await?;
+
+    let mut summaries = Vec::with_capacity(categories.len());
+    for category in &categories {
+        summaries.push(CategorySummary::new(category).await?);
+    }
 
     let featured = Product::query()
         .filter(Product::is_listed() & Product::is_featured.eq(true))
@@ -37,7 +46,14 @@ pub async fn index() -> laravel::Result<Page> {
 
     head::merge(Head::new().exact_title(Setting::get::<Branding>().await?.store_name));
 
-    Ok(inertia::render("Store/Index", props! { categories, featured }))
+    Ok(inertia::render(
+        "Store/Index",
+        props! {
+            categories => summaries,
+            featured,
+            store_content => Setting::get::<StoreContent>().await?,
+        },
+    ))
 }
 
 /// The visible categories, for the storefront's navigation.
@@ -58,6 +74,19 @@ pub async fn navigation() -> laravel::Result<Vec<CategoryLink>> {
         .collect())
 }
 
+/// Admins may preview hidden categories and products; everyone else gets a `404`.
+pub async fn is_previewer(auth: &Auth<User>) -> laravel::Result<bool> {
+    auth.can(AdminPolicy::access, ()).await
+}
+
+/// The URL of a file on the `public` disk, where branding and catalog images live.
+pub async fn public_url(path: Option<&str>) -> laravel::Result<Option<String>> {
+    match path {
+        Some(path) => Ok(Some(storage::disk("public")?.url(path).await?)),
+        None => Ok(None),
+    }
+}
+
 #[derive(Serialize)]
 pub struct CategoryLink {
     pub name: String,
@@ -71,19 +100,28 @@ pub struct CategorySummary {
     pub slug: String,
     pub description: Option<String>,
     pub icon: Option<String>,
+    pub image_url: Option<String>,
     pub products_count: u64,
+    /// The cheapest listed product's monthly price.
+    pub price_from: Option<Credits>,
+    pub price_from_formatted: Option<String>,
 }
 
-impl From<&Category> for CategorySummary {
-    fn from(category: &Category) -> Self {
-        Self {
+impl CategorySummary {
+    async fn new(category: &Category) -> laravel::Result<Self> {
+        let price_from: Option<Credits> = category.products.min(Product::price_per_month);
+
+        Ok(Self {
             id: category.id,
             name: category.name.clone(),
             slug: category.slug.clone(),
             description: category.description.clone(),
             icon: category.icon.clone(),
+            image_url: public_url(category.image_path.as_deref()).await?,
             products_count: category.products.count(),
-        }
+            price_from,
+            price_from_formatted: price_from.map(Credits::formatted),
+        })
     }
 }
 
@@ -97,9 +135,14 @@ pub struct ProductCard {
     pub badge: Option<String>,
     pub price_per_month: Credits,
     pub price_per_month_formatted: String,
+    /// The monthly price spread over a 730-hour month, rounded down, for display.
+    pub price_per_hour_formatted: String,
     pub memory_mb: u32,
     pub cpu_percent: u32,
     pub disk_mb: u32,
+    pub ports: u32,
+    pub backups: u32,
+    pub in_stock: bool,
     pub category_slug: String,
 }
 
@@ -113,9 +156,13 @@ impl ProductCard {
             badge: product.badge.clone(),
             price_per_month: product.price_per_month,
             price_per_month_formatted: product.price_per_month.formatted(),
+            price_per_hour_formatted: prorated_cost(product.price_per_month, 60 * 60).formatted(),
             memory_mb: product.limits.memory_mb,
             cpu_percent: product.limits.cpu_percent,
             disk_mb: product.limits.disk_mb,
+            ports: product.limits.port_limit,
+            backups: product.limits.backup_limit,
+            in_stock: product.is_in_stock(),
             category_slug: category_slug.to_owned(),
         }
     }

@@ -1,3 +1,4 @@
+use laravel::auth::Auth;
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
@@ -5,34 +6,35 @@ use serde::Serialize;
 
 use crate::billing::Credits;
 use crate::http::handlers::store::{self, ProductCard};
-use crate::models::{Addon, AddonResource, Category, OptionKind, Product, ProductOption, ProductOptionValue};
+use crate::models::{Addon, AddonResource, Category, OptionKind, Product, ProductOption, Setting, User};
+use crate::settings::StoreContent;
+use crate::store::{Offer, QuoteSummary, Selection};
 
-pub async fn show(category: Category, product: Product) -> laravel::Result<Page> {
-    laravel::abort_unless(category.is_visible && product.is_visible, 404)?;
+/// The product configurator. The page reloads its `quote` with the customer's choices in the
+/// query string, so the price shown always comes from the server's pricing.
+pub async fn show(
+    auth: Auth<User>,
+    category: Category,
+    product: Product,
+    Query(selection): Query<Selection>,
+) -> laravel::Result<Page> {
+    let offer = Offer::load(product).await?;
+    let is_preview = !offer.is_listed();
 
-    let options = product
-        .options()
-        .with(ProductOption::values.query(|values| {
-            values
-                .order_by(ProductOptionValue::sort_order)
-                .order_by(ProductOptionValue::id)
-        }))
-        .order_by(ProductOption::sort_order)
-        .order_by(ProductOption::id)
-        .get()
-        .await?;
+    laravel::abort_if(is_preview && !store::is_previewer(&auth).await?, 404)?;
 
-    let addons = product
-        .addons()
-        .query()
-        .filter(Addon::is_active.eq(true))
-        .order_by(Addon::sort_order)
-        .order_by(Addon::id)
-        .get()
-        .await?;
+    let (configured, selection_error) = match offer.configure(&selection) {
+        Ok(configured) => (Some(configured), None),
+        Err(error) => (offer.configure(&Selection::default()).ok(), Some(error.to_string())),
+    };
+    let quote = match &configured {
+        Some(configured) => Some(QuoteSummary::new(&offer.product, &configured.quote()?)),
+        None => None,
+    };
+    let selection = configured.map(|configured| configured.selection()).unwrap_or_default();
 
-    let mut meta = Head::new().title(&product.name);
-    if let Some(description) = &product.short_description {
+    let mut meta = Head::new().title(&offer.product.name);
+    if let Some(description) = &offer.product.short_description {
         meta = meta.description(description);
     }
     head::merge(meta);
@@ -40,11 +42,22 @@ pub async fn show(category: Category, product: Product) -> laravel::Result<Page>
     Ok(inertia::render(
         "Store/Product",
         props! {
-            product => ProductPage::new(&product, &category, &options, &addons),
-            category,
+            product => ProductPage::new(&offer),
+            category => CategoryCrumb { name: category.name, slug: category.slug },
             categories => store::navigation().await?,
+            store_content => Setting::get::<StoreContent>().await?,
+            selection,
+            selection_error,
+            quote,
+            is_preview,
         },
     ))
+}
+
+#[derive(Serialize)]
+struct CategoryCrumb {
+    name: String,
+    slug: String,
 }
 
 #[derive(Serialize)]
@@ -56,29 +69,25 @@ struct ProductPage {
     setup_fee: Credits,
     setup_fee_formatted: String,
     swap_mb: u32,
-    ports: u32,
-    backups: u32,
     databases: Option<u32>,
-    in_stock: bool,
     options: Vec<OptionPage>,
     addons: Vec<AddonPage>,
 }
 
 impl ProductPage {
-    fn new(product: &Product, category: &Category, options: &[ProductOption], addons: &[Addon]) -> Self {
+    fn new(offer: &Offer) -> Self {
+        let product = &offer.product;
+
         Self {
-            card: ProductCard::new(product, &category.slug),
+            card: ProductCard::new(product, &offer.category.slug),
             content_before: product.content_before.clone(),
             content_after: product.content_after.clone(),
             setup_fee: product.setup_fee,
             setup_fee_formatted: product.setup_fee.formatted(),
             swap_mb: product.limits.swap_mb,
-            ports: product.limits.port_limit,
-            backups: product.limits.backup_limit,
             databases: product.limits.database_limit,
-            in_stock: product.is_in_stock(),
-            options: options.iter().map(OptionPage::from).collect(),
-            addons: addons.iter().map(AddonPage::from).collect(),
+            options: offer.options.iter().map(OptionPage::from).collect(),
+            addons: offer.addons.iter().map(AddonPage::from).collect(),
         }
     }
 }
@@ -108,7 +117,6 @@ impl From<&ProductOption> for OptionPage {
                 .map(|value| OptionValuePage {
                     id: value.id,
                     label: value.label.clone(),
-                    value: value.value.clone(),
                     price_per_month: value.price_per_month,
                     price_per_month_formatted: value.price_per_month.formatted(),
                     is_default: value.is_default,
@@ -122,7 +130,6 @@ impl From<&ProductOption> for OptionPage {
 struct OptionValuePage {
     id: u64,
     label: String,
-    value: String,
     price_per_month: Credits,
     price_per_month_formatted: String,
     is_default: bool,
