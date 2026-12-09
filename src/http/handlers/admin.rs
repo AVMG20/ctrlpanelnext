@@ -2,7 +2,9 @@
 
 pub mod addons;
 pub mod allocations;
+pub mod billing_settings;
 pub mod categories;
+pub mod credit_adjustments;
 pub mod dashboard;
 pub mod game_templates;
 pub mod products;

@@ -4,6 +4,7 @@ import {
     ArrowLeft,
     Blocks,
     Boxes,
+    Coins,
     FolderTree,
     Gamepad2,
     Gauge,
@@ -51,7 +52,8 @@ const general: NavItem[] = [
 const infrastructure: NavItem[] = [
     { title: 'Servers', href: '/admin/servers', icon: Server },
     { title: 'Allocations', href: '/admin/allocations', icon: Network },
-    { title: 'Settings', href: '/admin/settings', icon: Settings },
+    { title: 'Settings', href: '/admin/settings', icon: Settings, exact: true },
+    { title: 'Billing settings', href: '/admin/settings/billing', icon: Coins },
 ];
 </script>
 

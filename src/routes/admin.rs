@@ -2,7 +2,8 @@ use laravel::head::Head;
 use laravel::prelude::*;
 
 use crate::http::handlers::admin::{
-    addons, allocations, categories, dashboard, game_templates, products, servers, settings, users,
+    addons, allocations, billing_settings, categories, credit_adjustments, dashboard, game_templates, products,
+    servers, settings, users,
 };
 
 /// Routes under `/admin`, already behind `Authenticate` and `ensure_admin`.
@@ -12,6 +13,11 @@ pub fn routes(route: &mut Router) {
         .group(|route| {
             route.get("/", dashboard::show).with_head(Head::new().title("Overview"));
             route.get("/users", users::index).with_head(Head::new().title("Users"));
+            route
+                .get("/users/{user}", users::show)
+                .with_head(Head::new().title("User"));
+            route.put("/users/{user}", users::update);
+            route.post("/users/{user}/credit-adjustments", credit_adjustments::store);
             route
                 .get("/categories", categories::index)
                 .with_head(Head::new().title("Categories"));
@@ -33,5 +39,9 @@ pub fn routes(route: &mut Router) {
             route
                 .get("/settings", settings::index)
                 .with_head(Head::new().title("Settings"));
+            route
+                .get("/settings/billing", billing_settings::show)
+                .with_head(Head::new().title("Billing settings"));
+            route.put("/settings/billing", billing_settings::update);
         });
 }
