@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img">
+<title>Viking longship under the northern lights</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050b16"/><stop offset="1" stop-color="#123548"/></linearGradient>
+<linearGradient id="aur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3dffb0" stop-opacity="0"/><stop offset=".5" stop-color="#3dffb0" stop-opacity=".8"/><stop offset="1" stop-color="#7a7dff" stop-opacity="0"/></linearGradient>
+<filter id="soft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+<clipPath id="r"><rect width="64" height="64" rx="14"/></clipPath>
+<clipPath id="s"><path d="M20 15h24q3 13-1 25H21q-4-12-1-25z"/></clipPath>
+</defs>
+<g clip-path="url(#r)">
+<rect width="64" height="64" fill="url(#bg)"/>
+<path fill="url(#aur)" filter="url(#soft)" d="M-4 14c16-8 28 6 40-2s20-6 32 0v14c-12-6-20-4-32 4S12 22-4 30z"/>
+<path fill="#0c2233" d="M0 50h64v14H0z"/>
+<g clip-path="url(#s)"><rect x="18" y="14" width="28" height="28" fill="#e6d7b0"/><path fill="#b0322b" d="M20 14h5v28h-5zM29.5 14h5v28h-5zM39 14h5v28h-5z"/></g>
+<path d="M32 44V11M18 15h28" stroke="#1f150e" stroke-width="2" stroke-linecap="round"/>
+<path fill="#6b4a2e" d="M9 43h46c-4 8-13 12-23 12S13 51 9 43z"/>
+<path d="M53 44c5-4 6-10 6-15 0-4 4-4 4-1" stroke="#6b4a2e" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M11 44c-4-4-5-9-5-13 0-4-4-4-4-1" stroke="#6b4a2e" stroke-width="3" fill="none" stroke-linecap="round"/>
+<g stroke="#2a1c12" stroke-width="1"><circle cx="17" cy="44" r="3" fill="#b0322b"/><circle cx="25" cy="44" r="3" fill="#e6d7b0"/><circle cx="33" cy="44" r="3" fill="#4a7a92"/><circle cx="41" cy="44" r="3" fill="#b0322b"/><circle cx="49" cy="44" r="3" fill="#e6d7b0"/></g>
+<path d="M6 58c6-3 10 3 16 0s10 3 16 0 10 3 16 0 8 2 10 1" stroke="#5ff6ff" stroke-width="1.5" fill="none" opacity=".55" stroke-linecap="round"/>
+</g>
+</svg>

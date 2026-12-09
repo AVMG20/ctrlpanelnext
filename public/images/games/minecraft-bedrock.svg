@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img">
+<title>A floating island of crimson voxel blocks with a glowing lava pool and falling embers</title>
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12060f"/><stop offset=".55" stop-color="#2a0b1c"/><stop offset="1" stop-color="#4a1420"/></linearGradient>
+<radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff6a1a" stop-opacity=".38"/><stop offset="1" stop-color="#ff6a1a" stop-opacity="0"/></radialGradient>
+<radialGradient id="vig" cx=".5" cy=".45" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient>
+<linearGradient id="fall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd23f"/><stop offset=".5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ff4d1a" stop-opacity="0"/></linearGradient>
+<linearGradient id="haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a1f" stop-opacity="0"/><stop offset="1" stop-color="#ff5a1f" stop-opacity=".28"/></linearGradient>
+<g id="nt"><rect width="32" height="32" fill="#7a2432"/><path fill="#94313f" d="M4 4h8v4H4zM20 8h4v4h-4zM8 20h4v4H8zM24 24h4v4h-4zM16 16h4v4h-4z"/><path fill="#5a1822" d="M16 0h4v4h-4zM0 12h4v4H0zM28 12h4v4h-4zM12 28h8v4h-8zM24 16h4v4h-4z"/></g>
+<g id="ns"><rect width="32" height="32" fill="#6a1e2b"/><path fill="#85293a" d="M4 8h4v4H4zM20 4h8v4h-8zM12 20h4v4h-4zM24 24h4v4h-4z"/><path fill="#4a131d" d="M16 12h4v4h-4zM0 24h8v4H0zM28 16h4v4h-4zM8 0h4v4H8z"/></g>
+<g id="bt"><rect width="32" height="32" fill="#4b4456"/><path fill="#3a3445" d="M4 4h24v24H4z"/><path fill="#5a5266" d="M8 8h16v16H8z"/><path fill="#453e50" d="M12 12h8v8h-8z"/></g>
+<g id="bs"><rect width="32" height="32" fill="#3b3546"/><path fill="#2b2634" d="M4 0h4v32H4zM16 0h4v32h-4zM26 0h3v32h-3z"/><path fill="#4b4456" d="M10 0h3v32h-3zM22 0h2v32h-2z"/></g>
+<g id="mt"><rect width="32" height="32" fill="#3a1414"/><path fill="#ff7a1a" d="M0 4h12v4h4v8h12v4h4v4h-8v-4H12V8H0zM20 0h4v8h8v4h-12zM4 20h4v12H4z"/><path fill="#ffd23f" d="M12 8h4v4h-4zM24 16h4v4h-4zM4 24h4v4H4z"/></g>
+<g id="ms"><rect width="32" height="32" fill="#331212"/><path fill="#ff6a1a" d="M0 8h8v4h8v4h8v-8h4v12h-8v4H12v-4H4v-4H0zM16 24h4v8h-4z"/><path fill="#ffc23f" d="M8 12h4v4H8zM24 12h4v4h-4z"/></g>
+<g id="vt"><rect width="32" height="32" fill="#ff7a1a"/><path fill="#ffb13b" d="M4 4h12v4H4zM20 12h8v4h-8zM8 20h8v4H8zM20 24h4v4h-4z"/><path fill="#fff09a" d="M8 4h4v4H8zM24 12h4v4h-4zM12 20h4v4h-4z"/><path fill="#e8501a" d="M20 0h4v4h-4zM0 12h4v8H0zM28 28h4v4h-4z"/></g>
+<g id="vs"><rect width="32" height="32" fill="#f06418"/><path fill="#ffad3a" d="M4 0h4v12H4zM16 4h4v16h-4zM24 0h4v8h-4zM8 20h4v12H8z"/><path fill="#c9410f" d="M28 12h4v12h-4zM0 24h4v8H0z"/></g>
+<path id="hex" d="M0 0l32 16v32L0 64l-32-16V16z"/>
+<g id="n"><use href="#hex" fill="#1c070c"/><g transform="matrix(1 .5 -1 .5 0 0)"><use href="#nt"/></g><g transform="matrix(1 .5 0 1 -32 16)"><use href="#ns"/><rect width="32" height="32" opacity=".25"/></g><g transform="matrix(1 -.5 0 1 0 32)"><use href="#ns"/><rect width="32" height="32" opacity=".5"/></g></g>
+<g id="b"><use href="#hex" fill="#141118"/><g transform="matrix(1 .5 -1 .5 0 0)"><use href="#bt"/></g><g transform="matrix(1 .5 0 1 -32 16)"><use href="#bs"/><rect width="32" height="32" opacity=".25"/></g><g transform="matrix(1 -.5 0 1 0 32)"><use href="#bs"/><rect width="32" height="32" opacity=".5"/></g></g>
+<g id="m"><use href="#hex" fill="#1c070c"/><g transform="matrix(1 .5 -1 .5 0 0)"><use href="#mt"/></g><g transform="matrix(1 .5 0 1 -32 16)"><use href="#ms"/><rect width="32" height="32" opacity=".1"/></g><g transform="matrix(1 -.5 0 1 0 32)"><use href="#ms"/><rect width="32" height="32" opacity=".25"/></g></g>
+<g id="v"><use href="#hex" fill="#7a2410"/><g transform="matrix(1 .5 -1 .5 0 4)"><use href="#vt"/></g><g transform="matrix(1 .5 0 1 -32 20)"><use href="#vs"/><rect width="32" height="28" opacity=".05"/></g><g transform="matrix(1 -.5 0 1 0 36)"><use href="#vs"/><rect width="32" height="28" opacity=".15"/></g></g>
+<radialGradient id="lavaGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffb13b" stop-opacity=".4"/><stop offset=".5" stop-color="#ff6a1a" stop-opacity=".12"/><stop offset="1" stop-color="#ff6a1a" stop-opacity="0"/></radialGradient>
+<linearGradient id="cry" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe066"/><stop offset="1" stop-color="#ff7a1a"/></linearGradient>
+<filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+</defs>
+<rect width="640" height="360" fill="url(#sky)"/>
+<path fill="#0b0309" d="M0 0h640v34l-24 8-16 30-14-26-26 10-12 38-16-40-30 12-20-10-12 28-14-30-28 6-22-4-10 44-14-40-30 4-26-6-12 22-16-24-34 8-18-2-10 34-12-32-28 2-30-6-14 20-14-22-26 6-20 2-10 46-16-48-24 4-22-6-12 22-12-16H0z"/>
+<path fill="#2a0a16" d="M0 262l40-22 24 10 40-38 30 20 36-14 28 24h20l20-30 34 28 30-8 24 24 40-34 26 22 30-14 34 18 28-26 40 30 30-16 38 26 34-30 34 22v118H0z"/>
+<rect y="200" width="640" height="160" fill="url(#haze)"/>
+<path fill="#1a0610" d="M0 312l52-14 50 10 60-18 70 16 80-12 70 14 70-16 80 14 60-10 48 12v64H0z"/>
+<circle cx="310" cy="190" r="200" fill="url(#halo)"/>
+<g transform="translate(296 128) scale(.7)">
+<use href="#b" x="0" y="96"/>
+<use href="#n" x="32" y="48"/>
+<use href="#b" x="0" y="160"/>
+<use href="#b" x="-32" y="112"/>
+<use href="#b" x="32" y="112"/>
+<use href="#n" x="-64" y="64"/>
+<use href="#n" x="0" y="64"/>
+<use href="#n" x="64" y="64"/>
+<use href="#n" x="-32" y="16"/>
+<use href="#n" x="32" y="16"/>
+<use href="#b" x="-32" y="176"/>
+<use href="#b" x="32" y="176"/>
+<use href="#b" x="-64" y="128"/>
+<use href="#b" x="0" y="128"/>
+<use href="#b" x="64" y="128"/>
+<use href="#n" x="-96" y="80"/>
+<use href="#n" x="-32" y="80"/>
+<use href="#n" x="32" y="80"/>
+<use href="#n" x="96" y="80"/>
+<use href="#n" x="-64" y="32"/>
+<use href="#n" x="0" y="32"/>
+<use href="#n" x="64" y="32"/>
+<use href="#b" x="32" y="-16"/>
+<use href="#b" x="0" y="192"/>
+<use href="#b" x="-32" y="144"/>
+<use href="#b" x="32" y="144"/>
+<use href="#b" x="96" y="144"/>
+<use href="#n" x="-64" y="96"/>
+<use href="#n" x="0" y="96"/>
+<use href="#n" x="64" y="96"/>
+<use href="#n" x="128" y="96"/>
+<use href="#n" x="-96" y="48"/>
+<use href="#n" x="-32" y="48"/>
+<use href="#n" x="32" y="48"/>
+<use href="#n" x="96" y="48"/>
+<use href="#b" x="-64" y="0"/>
+<use href="#b" x="32" y="-48"/>
+<use href="#b" x="0" y="160"/>
+<use href="#m" x="64" y="160"/>
+<use href="#n" x="-32" y="112"/>
+<use href="#n" x="32" y="112"/>
+<use href="#n" x="96" y="112"/>
+<use href="#v" x="-64" y="64"/>
+<use href="#n" x="0" y="64"/>
+<use href="#m" x="64" y="64"/>
+<use href="#n" x="128" y="64"/>
+<use href="#b" x="32" y="176"/>
+<use href="#n" x="-64" y="128"/>
+<use href="#n" x="0" y="128"/>
+<use href="#n" x="64" y="128"/>
+<use href="#n" x="128" y="128"/>
+<use href="#v" x="-96" y="80"/>
+<use href="#v" x="-32" y="80"/>
+<use href="#n" x="32" y="80"/>
+<use href="#n" x="96" y="80"/>
+<use href="#b" x="128" y="32"/>
+<use href="#n" x="-32" y="144"/>
+<use href="#n" x="32" y="144"/>
+<use href="#n" x="96" y="144"/>
+<use href="#v" x="-64" y="96"/>
+<use href="#n" x="0" y="96"/>
+<use href="#n" x="64" y="96"/>
+<use href="#n" x="128" y="96"/>
+<use href="#b" x="128" y="0"/>
+<use href="#n" x="0" y="160"/>
+<use href="#n" x="-32" y="112"/>
+<use href="#m" x="32" y="112"/>
+<use href="#n" x="96" y="112"/>
+<use href="#b" x="128" y="64"/>
+<use href="#b" x="128" y="-32"/>
+<use href="#n" x="0" y="128"/>
+<use href="#n" x="64" y="128"/>
+<use href="#b" x="128" y="32"/>
+<path fill="url(#fall)" d="M-127 112 L-99 126 C-98 200 -94 260 -96 330 H-124 C-126 260 -122 200 -127 112z"/>
+<path fill="#fff09a" opacity=".55" d="M-117 118 L-109 122 C-108 190 -106 240 -108 300 H-114 C-114 240 -116 190 -117 118z"/>
+<circle cx="-60" cy="96" r="110" fill="url(#lavaGlow)"/>
+<circle cx="40" cy="70" r="60" fill="url(#lavaGlow)"/>
+<g transform="translate(40 100)">
+<path fill="url(#cry)" d="M-14 0l6-58 8 58zM-2 2l12-82 12 80zM14 0l14-46 4 48zM-26 2l2-30 10 28z"/>
+<path fill="#fff4c2" opacity=".75" d="M-2 2l12-82v82zM-14 0l6-58v58zM14 0l14-46-6 46z"/>
+</g>
+</g>
+<use href="#n" transform="translate(128 112) scale(.36)"/>
+<use href="#n" transform="translate(522 96) scale(.3)"/>
+<use href="#b" transform="translate(560 214) scale(.26)"/>
+<use href="#v" transform="translate(96 214) scale(.22)"/>
+<g fill="#ffb13b">
+<rect x="120" y="180" width="4" height="4" opacity=".8"/><rect x="200" y="96" width="3" height="3" opacity=".6"/><rect x="452" y="120" width="4" height="4" opacity=".9"/><rect x="520" y="200" width="3" height="3" opacity=".7"/><rect x="380" y="70" width="3" height="3" opacity=".5"/><rect x="560" y="140" width="5" height="5" opacity=".5"/><rect x="92" y="250" width="3" height="3" opacity=".6"/><rect x="480" y="290" width="4" height="4" opacity=".6"/><rect x="250" y="300" width="3" height="3" opacity=".5"/><rect x="160" y="140" width="2" height="2"/><rect x="600" y="240" width="3" height="3" opacity=".7"/>
+</g>
+<rect width="640" height="360" fill="url(#vig)"/>
+</svg>

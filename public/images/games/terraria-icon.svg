@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img">
+<title>Pixel-art tree on layered ground</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0d36"/><stop offset=".65" stop-color="#7a2d74"/></linearGradient>
+<clipPath id="r"><rect width="64" height="64" rx="14"/></clipPath>
+</defs>
+<g clip-path="url(#r)">
+<rect width="64" height="64" fill="url(#bg)"/>
+<g transform="scale(4)">
+<path fill="#5cc758" d="M5 1h3v1h-3zM3 2h2v1h-2zM2 3h1v1h-1z"/>
+<path fill="#3fa34a" d="M8 1h2v1h-2zM5 2h7v1h-7zM3 3h10v1h-10zM2 4h10v1h-10zM2 5h9v1h-9zM4 6h5v1h-5z"/>
+<path fill="#f6e7ff" d="M13 1h1v1h-1z"/>
+<path fill="#22703a" d="M12 4h1v1h-1zM11 5h2v1h-2zM3 6h1v1h-1zM9 6h3v1h-3zM5 7h2v1h-2zM8 7h3v1h-3z"/>
+<path fill="#7a4d27" d="M7 7h1v1h-1zM7 8h1v1h-1zM7 9h1v1h-1zM7 10h1v1h-1z"/>
+<path fill="#7fdc5a" d="M2 8h1v1h-1zM0 9h1v1h-1zM2 9h1v1h-1zM4 9h1v1h-1zM11 9h1v1h-1zM13 9h1v1h-1z"/>
+<path fill="#55361b" d="M8 8h1v1h-1zM8 9h1v1h-1zM8 10h1v1h-1z"/>
+<path fill="#ff6fcf" d="M13 8h1v1h-1z"/>
+<path fill="#5cc34a" d="M0 10h7v1h-7zM9 10h7v1h-7zM3 11h2v1h-2zM12 11h1v1h-1z"/>
+<path fill="#7a4b2c" d="M0 11h3v1h-3zM5 11h7v1h-7zM13 11h3v1h-3zM0 12h1v1h-1zM2 12h5v1h-5zM8 12h6v1h-6zM15 12h1v1h-1zM0 13h2v1h-2zM3 13h2v1h-2zM6 13h3v1h-3zM11 13h5v1h-5z"/>
+<path fill="#673d22" d="M1 12h1v1h-1zM7 12h1v1h-1zM14 12h1v1h-1zM5 13h1v1h-1z"/>
+<path fill="#5b5868" d="M2 13h1v1h-1zM9 13h2v1h-2zM0 14h4v1h-4zM5 14h6v1h-6zM12 14h2v1h-2zM15 14h1v1h-1zM0 15h1v1h-1zM2 15h5v1h-5zM9 15h2v1h-2zM13 15h3v1h-3z"/>
+<path fill="#e8b23a" d="M4 14h1v1h-1zM8 15h1v1h-1z"/>
+<path fill="#ff5fd2" d="M11 14h1v1h-1zM11 15h2v1h-2z"/>
+<path fill="#5ef2ff" d="M14 14h1v1h-1z"/>
+<path fill="#4a4757" d="M1 15h1v1h-1zM7 15h1v1h-1z"/>
+</g>
+</g>
+</svg>
