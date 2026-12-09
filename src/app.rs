@@ -1,9 +1,14 @@
+use laravel::config::mail::MailerConfig;
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
-use crate::http::middleware::{HandleInertiaRequests, example_middleware};
+use crate::billing::ledger::InsufficientCredits;
+use crate::billing::pricing::PricingError;
+use crate::config::mail::Smtp;
+use crate::http::middleware::HandleInertiaRequests;
 use crate::models::User;
 use crate::routes;
+use crate::support::smtp::SmtpTransport;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -14,6 +19,17 @@ pub fn configure() -> ApplicationBuilder {
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })
+        .with_config(|config, _| {
+            config.mail.add_mailer("smtp", MailerConfig::custom("smtp"));
+        })
+        .with_services(|app| {
+            app.mail().extend("smtp", async |app, _| {
+                SmtpTransport::new(app.config().section::<Smtp>())
+            });
+        })
+        .with_errors(|errors, _| {
+            errors.status::<InsufficientCredits>(402).status::<PricingError>(422);
+        })
         .with_routing(|routing, _| {
             routing
                 .web(routes::web::routes)
@@ -23,8 +39,7 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests))
-                    .append(example_middleware);
+                web.append(inertia::middleware(HandleInertiaRequests));
             });
         })
 }

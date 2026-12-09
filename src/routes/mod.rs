@@ -1,3 +1,10 @@
+pub mod admin;
 pub mod api;
+pub mod auth;
+pub mod billing;
 pub mod channels;
+pub mod checkout;
+pub mod dashboard;
+pub mod servers;
+pub mod store;
 pub mod web;

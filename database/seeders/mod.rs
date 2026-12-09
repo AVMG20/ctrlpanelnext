@@ -1,17 +1,22 @@
-use laravel::db::seeder;
-use laravel::model::create;
+//! Demo data for an empty database. Every seeder is idempotent, so `laravel db:seed` may run again
+//! to refresh the demo catalog without duplicating rows.
 
-use crate::models::User;
+mod allocations;
+mod catalog;
+mod games;
+mod users;
+
+use laravel::db::seeder;
+
+pub use allocations::allocations;
+pub use catalog::catalog;
+pub use users::users;
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
-    // User::factory().count(10).create().await?;
-
-    create!(User::factory() {
-        name: "Test User",
-        email: "test@example.com",
-    })
-    .await?;
+    users().await?;
+    catalog().await?;
+    allocations().await?;
 
     Ok(())
 }

@@ -8,6 +8,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("email").unique();
             table.timestamp("email_verified_at").nullable();
             table.string("password");
+            table.boolean("is_admin").default(false);
+            table.big_integer("balance").default(0);
             table.remember_token();
             table.timestamps();
         })
