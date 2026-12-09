@@ -5,10 +5,12 @@ import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import AppToaster from '@/components/AppToaster.vue';
 import BalancePill from '@/components/BalancePill.vue';
+import RichContent from '@/components/RichContent.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
 import UserMenu from '@/components/UserMenu.vue';
 import { Button } from '@/components/ui/button';
 import { isActive } from '@/lib/navigation';
+import type { StoreContent } from '@/types';
 
 interface NavCategory {
     name: string;
@@ -21,6 +23,7 @@ const storeName = computed(() => page.props.branding?.store_name ?? page.props.n
 const categories = computed<NavCategory[]>(() =>
     Array.isArray(page.props.categories) ? (page.props.categories as NavCategory[]) : [],
 );
+const storeContent = computed(() => (page.props.store_content as StoreContent | undefined) ?? null);
 const year = new Date().getFullYear();
 
 function linkClass(href: string, exact = false) {
@@ -61,9 +64,20 @@ function linkClass(href: string, exact = false) {
             </div>
         </header>
 
+        <div v-if="storeContent?.header_html" class="border-b bg-primary/5">
+            <RichContent
+                :html="storeContent.header_html"
+                class="mx-auto w-full max-w-7xl px-4 py-3 text-foreground sm:px-6 [&>:first-child]:mt-0 [&>:last-child]:mb-0"
+            />
+        </div>
+
         <main class="flex-1">
             <slot />
         </main>
+
+        <div v-if="storeContent?.footer_html" class="border-t bg-card/40">
+            <RichContent :html="storeContent.footer_html" class="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6" />
+        </div>
 
         <footer class="border-t">
             <div

@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
+import { Pencil } from '@lucide/vue';
 import { computed } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { formatCredits } from '@/lib/credits';
 
@@ -18,6 +21,11 @@ const descriptions: Record<string, string> = {
     docker: 'How the panel talks to Docker on this host.',
 };
 
+const editLinks: Record<string, string> = {
+    branding: '/admin/settings/branding',
+    store: '/admin/settings/store',
+};
+
 const creditKeys = new Set(['low_balance_threshold']);
 
 const groups = computed(() =>
@@ -25,6 +33,7 @@ const groups = computed(() =>
         name,
         title: name.charAt(0).toUpperCase() + name.slice(1),
         description: descriptions[name] ?? '',
+        editUrl: editLinks[name],
         entries: Object.entries(values ?? {}).map(([key, value]) => ({
             key,
             label: key.replaceAll('_', ' '),
@@ -54,6 +63,11 @@ function display(key: string, value: unknown): string {
             <CardHeader>
                 <CardTitle>{{ group.title }}</CardTitle>
                 <CardDescription>{{ group.description }}</CardDescription>
+                <CardAction v-if="group.editUrl">
+                    <Button variant="outline" size="sm" as-child>
+                        <Link :href="group.editUrl"><Pencil /> Edit</Link>
+                    </Button>
+                </CardAction>
             </CardHeader>
             <CardContent>
                 <dl class="divide-y text-sm">

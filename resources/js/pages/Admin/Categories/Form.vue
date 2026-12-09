@@ -1,0 +1,207 @@
+<script setup lang="ts">
+import { Link, useForm } from '@inertiajs/vue3';
+import { ExternalLink, LoaderCircle } from '@lucide/vue';
+import { ref, watch } from 'vue';
+
+import ImageUpload from '@/components/ImageUpload.vue';
+import InputError from '@/components/InputError.vue';
+import PageHeader from '@/components/PageHeader.vue';
+import RichTextEditor from '@/components/RichTextEditor.vue';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import AdminLayout from '@/layouts/AdminLayout.vue';
+import { categoryIcons } from '@/lib/category-icons';
+import { slugify } from '@/lib/slug';
+import { cn } from '@/lib/utils';
+
+defineOptions({ layout: AdminLayout });
+
+interface Category {
+    id: number;
+    name: string;
+    slug: string;
+    description: string | null;
+    icon: string | null;
+    image_url: string | null;
+    is_visible: boolean;
+    content_before: string | null;
+    content_after: string | null;
+}
+
+const props = defineProps<{ category: Category | null }>();
+
+const form = useForm({
+    name: props.category?.name ?? '',
+    slug: props.category?.slug ?? '',
+    description: props.category?.description ?? '',
+    icon: props.category?.icon ?? 'gamepad-2',
+    is_visible: props.category?.is_visible ?? true,
+    content_before: props.category?.content_before ?? null,
+    content_after: props.category?.content_after ?? null,
+    image: null as File | null,
+    remove_image: false,
+});
+
+const slugEdited = ref(props.category !== null);
+watch(
+    () => form.name,
+    (name) => {
+        if (!slugEdited.value) {
+            form.slug = slugify(name);
+        }
+    },
+);
+
+function submit() {
+    if (props.category) {
+        form.put(`/admin/categories/${props.category.id}`, { forceFormData: true, preserveScroll: true });
+    } else {
+        form.post('/admin/categories', { forceFormData: true, preserveScroll: true });
+    }
+}
+</script>
+
+<template>
+    <PageHeader
+        :title="category ? `Edit ${category.name}` : 'New category'"
+        description="Categories group your products by game on the storefront."
+    >
+        <template v-if="category" #actions>
+            <Button variant="outline" as-child>
+                <Link :href="`/store/${category.slug}`"><ExternalLink /> Preview</Link>
+            </Button>
+        </template>
+    </PageHeader>
+
+    <form class="grid gap-6 lg:grid-cols-[1fr_20rem]" @submit.prevent="submit">
+        <div class="flex min-w-0 flex-col gap-6">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Details</CardTitle>
+                    <CardDescription>The name and address customers see.</CardDescription>
+                </CardHeader>
+                <CardContent class="grid gap-4 sm:grid-cols-2">
+                    <div class="grid gap-2">
+                        <Label for="name">Name</Label>
+                        <Input id="name" v-model="form.name" required :aria-invalid="!!form.errors.name" />
+                        <InputError :message="form.errors.name" />
+                    </div>
+                    <div class="grid gap-2">
+                        <Label for="slug">Slug</Label>
+                        <Input
+                            id="slug"
+                            v-model="form.slug"
+                            required
+                            :aria-invalid="!!form.errors.slug"
+                            @input="slugEdited = true"
+                        />
+                        <p class="text-xs text-muted-foreground">/store/{{ form.slug || '…' }}</p>
+                        <InputError :message="form.errors.slug" />
+                    </div>
+                    <div class="grid gap-2 sm:col-span-2">
+                        <Label for="description">Short description</Label>
+                        <Textarea id="description" v-model="form.description" rows="2" />
+                        <InputError :message="form.errors.description" />
+                    </div>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Page content</CardTitle>
+                    <CardDescription>Shown above and below the category's plans.</CardDescription>
+                </CardHeader>
+                <CardContent class="flex flex-col gap-5">
+                    <div class="grid gap-2">
+                        <Label for="content_before">Before the plans</Label>
+                        <RichTextEditor
+                            id="content_before"
+                            v-model="form.content_before"
+                            :invalid="!!form.errors.content_before"
+                        />
+                        <InputError :message="form.errors.content_before" />
+                    </div>
+                    <div class="grid gap-2">
+                        <Label for="content_after">After the plans</Label>
+                        <RichTextEditor
+                            id="content_after"
+                            v-model="form.content_after"
+                            :invalid="!!form.errors.content_after"
+                        />
+                        <InputError :message="form.errors.content_after" />
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+
+        <div class="flex flex-col gap-6">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Visibility</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <Label class="flex items-center justify-between gap-4 font-normal">
+                        <span>
+                            <span class="block font-medium">Show on the storefront</span>
+                            <span class="text-xs text-muted-foreground">Hidden categories 404 for customers.</span>
+                        </span>
+                        <Switch v-model="form.is_visible" />
+                    </Label>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Icon</CardTitle>
+                    <CardDescription>An uploaded image replaces the icon.</CardDescription>
+                </CardHeader>
+                <CardContent class="flex flex-col gap-5">
+                    <div role="radiogroup" aria-label="Icon" class="grid grid-cols-6 gap-1.5">
+                        <button
+                            v-for="(icon, name) in categoryIcons"
+                            :key="name"
+                            type="button"
+                            role="radio"
+                            :aria-checked="form.icon === name"
+                            :aria-label="String(name)"
+                            :title="String(name)"
+                            :class="
+                                cn(
+                                    'flex aspect-square items-center justify-center rounded-md border text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground',
+                                    form.icon === name && 'border-primary bg-primary/10 text-primary',
+                                )
+                            "
+                            @click="form.icon = String(name)"
+                        >
+                            <component :is="icon" class="size-4" />
+                        </button>
+                    </div>
+                    <InputError :message="form.errors.icon" />
+                    <div class="grid gap-2">
+                        <Label for="image">Image</Label>
+                        <ImageUpload
+                            id="image"
+                            v-model:file="form.image"
+                            v-model:remove="form.remove_image"
+                            :current-url="category?.image_url ?? null"
+                            hint="PNG, JPG, or WebP up to 2 MB. Square works best."
+                        />
+                        <InputError :message="form.errors.image" />
+                    </div>
+                </CardContent>
+            </Card>
+
+            <div class="flex gap-2 lg:sticky lg:top-20">
+                <Button type="submit" class="flex-1" :disabled="form.processing">
+                    <LoaderCircle v-if="form.processing" class="animate-spin" />
+                    {{ category ? 'Save changes' : 'Create category' }}
+                </Button>
+                <Button variant="outline" as-child><Link href="/admin/categories">Cancel</Link></Button>
+            </div>
+        </div>
+    </form>
+</template>

@@ -115,7 +115,10 @@ export interface CategorySummary {
     slug: string;
     description: string | null;
     icon: string | null;
-    products_count?: number;
+    image_url: string | null;
+    products_count: number;
+    price_from: Credits | null;
+    price_from_formatted: string | null;
 }
 
 export interface ProductCard {
@@ -126,11 +129,58 @@ export interface ProductCard {
     badge: string | null;
     price_per_month: Credits;
     price_per_month_formatted: string;
+    price_per_hour_formatted: string;
     memory_mb: number;
     cpu_percent: number;
     disk_mb: number;
+    ports: number;
+    backups: number;
+    in_stock: boolean;
     category_slug: string;
 }
+
+/** Admin-authored, server-sanitized HTML shown on every storefront page. */
+export interface StoreContent {
+    header_html: string | null;
+    footer_html: string | null;
+}
+
+/** What a customer configured on a product page: option id → value id, and addon id → quantity. */
+export interface Selection {
+    options: Record<number, number>;
+    addons: Record<number, number>;
+}
+
+export interface Limits {
+    memory_mb: number;
+    cpu_percent: number;
+    disk_mb: number;
+    swap_mb: number;
+    port_limit: number;
+    backup_limit: number;
+    database_limit: number | null;
+}
+
+export interface QuoteLine {
+    label: string;
+    detail: string | null;
+    monthly: Credits;
+    monthly_formatted: string;
+}
+
+/** The server's quote for a configured product (`store::QuoteSummary`). */
+export interface QuoteSummary {
+    monthly: Credits;
+    monthly_formatted: string;
+    hourly: Credits;
+    hourly_formatted: string;
+    setup_fee: Credits;
+    setup_fee_formatted: string;
+    limits: Limits;
+    lines: QuoteLine[];
+}
+
+export type AddonResource = 'memory_mb' | 'disk_mb' | 'cpu_percent' | 'ports' | 'backups';
 
 export interface NavItem {
     title: string;
@@ -143,4 +193,31 @@ export interface AdminColumn {
     key: string;
     label: string;
     format?: (value: unknown, row: Record<string, unknown>) => string;
+}
+
+/** A product option as the admin's product page edits it. */
+export interface AdminProductOption {
+    id: number;
+    name: string;
+    description: string | null;
+    kind: 'select' | 'radio';
+    env_key: string;
+    is_required: boolean;
+    sort_order: number;
+    values: AdminOptionValue[];
+}
+
+export interface AdminOptionValue {
+    id: number;
+    label: string;
+    value: string;
+    price_per_month: Credits;
+    price_per_month_formatted: string;
+    is_default: boolean;
+    sort_order: number;
+}
+
+export interface TemplateVariableChoice {
+    key: string;
+    label: string;
 }

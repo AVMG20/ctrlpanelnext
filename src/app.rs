@@ -8,6 +8,7 @@ use crate::config::mail::Smtp;
 use crate::http::middleware::HandleInertiaRequests;
 use crate::models::User;
 use crate::routes;
+use crate::store::SelectionError;
 use crate::support::smtp::SmtpTransport;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -28,7 +29,10 @@ pub fn configure() -> ApplicationBuilder {
             });
         })
         .with_errors(|errors, _| {
-            errors.status::<InsufficientCredits>(402).status::<PricingError>(422);
+            errors
+                .status::<InsufficientCredits>(402)
+                .status::<PricingError>(422)
+                .status::<SelectionError>(422);
         })
         .with_routing(|routing, _| {
             routing

@@ -418,6 +418,36 @@
     }
 
     .store-content :where(img) {
-        @apply rounded-lg;
+        @apply my-4 h-auto max-w-full rounded-lg;
+    }
+
+    .store-content :where(h4) {
+        @apply text-base;
+    }
+
+    .store-content :where(strong, b) {
+        @apply font-semibold text-foreground;
+    }
+
+    .store-content :where(blockquote) {
+        @apply my-4 border-l-2 border-primary/60 pl-4 italic;
+    }
+
+    .store-content :where(code) {
+        @apply rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground;
+    }
+
+    .store-content :where(hr) {
+        @apply my-6 border-border;
+    }
+
+    .store-content :where(li > p) {
+        @apply my-1;
+    }
+
+    /* Tiptap marks an empty document's first paragraph so the placeholder can show... */
+    .rich-text-editor .is-editor-empty:first-child::before {
+        @apply pointer-events-none float-left h-0 text-muted-foreground/70;
+        content: attr(data-placeholder);
     }
 }

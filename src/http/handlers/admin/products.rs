@@ -1,9 +1,450 @@
+use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
+use laravel::model::{create, update};
+use laravel::numeric::Decimal;
+use laravel::prelude::*;
+use laravel::validation::{Rule, Rules, ValidatesRequest};
+use serde::Serialize;
 
-use crate::models::Product;
+use crate::billing::Credits;
+use crate::models::{
+    Addon, AddonResource, AdminPolicy, Category, GameTemplate, Limits, OptionKind, Product, ProductOption,
+    ProductOptionValue, Server,
+};
+use crate::store::{self, html};
+
+#[laravel::input(fills = Product)]
+pub struct ProductForm {
+    #[validate(required, exists(Category::id))]
+    pub category_id: u64,
+    #[validate(required, exists(GameTemplate::id))]
+    pub game_template_id: u64,
+    #[validate(required, max_length(255))]
+    pub name: String,
+    #[transform(lowercase)]
+    #[validate(
+        required,
+        max_length(255),
+        regex(r"\A[a-z0-9]+(-[a-z0-9]+)*\z").message("The slug may only contain letters, numbers, and dashes."),
+    )]
+    pub slug: String,
+    #[validate(max_length(500))]
+    pub short_description: Option<String>,
+    #[validate(max_length(32))]
+    pub badge: Option<String>,
+    #[serde(default)]
+    pub is_visible: bool,
+    #[serde(default)]
+    pub is_featured: bool,
+    #[validate(min_value(0), label = "stock")]
+    pub stock: Option<i32>,
+    #[serde(default)]
+    #[validate(min_value(0), max_value(100_000))]
+    pub sort_order: i32,
+    #[fill(skip)]
+    #[validate(required, min_value(64), max_value(1_048_576), label = "memory")]
+    pub memory_mb: u32,
+    #[fill(skip)]
+    #[validate(required, min_value(1), max_value(25_600), label = "CPU")]
+    pub cpu_percent: u32,
+    #[fill(skip)]
+    #[validate(required, min_value(64), max_value(10_485_760), label = "disk")]
+    pub disk_mb: u32,
+    #[fill(skip)]
+    #[serde(default)]
+    #[validate(max_value(1_048_576), label = "swap")]
+    pub swap_mb: u32,
+    #[fill(skip)]
+    #[validate(required, min_value(1), max_value(100), label = "ports")]
+    pub port_limit: u32,
+    #[fill(skip)]
+    #[serde(default)]
+    #[validate(max_value(1000), label = "backups")]
+    pub backup_limit: u32,
+    #[fill(skip)]
+    #[validate(max_value(1000), label = "databases")]
+    pub database_limit: Option<u32>,
+    #[fill(skip)]
+    #[validate(
+        required,
+        decimal(0, 3),
+        min_value(0),
+        max_value(1_000_000_000),
+        label = "monthly price"
+    )]
+    pub price_per_month: Decimal,
+    #[fill(skip)]
+    #[validate(required, decimal(0, 3), min_value(0), max_value(1_000_000_000), label = "setup fee")]
+    pub setup_fee: Decimal,
+    #[validate(max_length(100_000))]
+    pub content_before: Option<String>,
+    #[validate(max_length(100_000))]
+    pub content_after: Option<String>,
+    #[fill(skip)]
+    #[serde(default)]
+    #[validate(bail, max_items(100), distinct, each(exists(Addon::id)))]
+    pub addon_ids: Vec<u64>,
+}
+
+impl ValidatesRequest for ProductForm {
+    async fn authorize(request: &Request) -> laravel::Result<bool> {
+        request.can(AdminPolicy::access, ()).await
+    }
+
+    async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let mut unique = Rule::unique(Product::slug);
+        if request.route("product").is_some() {
+            unique = unique.ignore(request.model::<Product>("product").await?.id);
+        }
+
+        Ok(rules.field("slug", [unique]))
+    }
+}
+
+impl ProductForm {
+    fn sanitized(mut self) -> Self {
+        self.content_before = html::sanitize_optional(self.content_before.take());
+        self.content_after = html::sanitize_optional(self.content_after.take());
+        self
+    }
+
+    fn limits(&self) -> Limits {
+        Limits {
+            memory_mb: self.memory_mb,
+            cpu_percent: self.cpu_percent,
+            disk_mb: self.disk_mb,
+            swap_mb: self.swap_mb,
+            port_limit: self.port_limit,
+            backup_limit: self.backup_limit,
+            database_limit: self.database_limit,
+        }
+    }
+}
 
 pub async fn index() -> laravel::Result<Page> {
-    let products = Product::query().order_by(Product::sort_order).get().await?;
+    let products = Product::query()
+        .with((Product::category, Product::game_template))
+        .order_by(Product::category_id)
+        .order_by(Product::sort_order)
+        .order_by(Product::id)
+        .get()
+        .await?;
 
-    Ok(inertia::render("Admin/Products/Index", props! { products }))
+    Ok(inertia::render(
+        "Admin/Products/Index",
+        props! { products => products.iter().map(ProductRow::from).collect::<Vec<_>>() },
+    ))
+}
+
+pub async fn create() -> laravel::Result<Page> {
+    head::merge(Head::new().title("New product"));
+
+    Ok(inertia::render(
+        "Admin/Products/Form",
+        props! {
+            product => None::<ProductDetails>,
+            choices => Choices::load().await?,
+        },
+    ))
+}
+
+pub async fn store(Valid(form): Valid<ProductForm>) -> laravel::Result<Redirect> {
+    let form = form.sanitized();
+
+    let product = create!(Product {
+        limits: form.limits(),
+        price_per_month: store::credits(&form.price_per_month),
+        setup_fee: store::credits(&form.setup_fee),
+        ..&form
+    })
+    .await?;
+    product.addons().sync(&form.addon_ids).await?;
+
+    inertia::flash(
+        "success",
+        format!("{} was created. Add its options below.", product.name),
+    )?;
+
+    Ok(redirect!(edit, &product))
+}
+
+pub async fn edit(product: Product) -> laravel::Result<Page> {
+    head::merge(Head::new().title(format!("Edit {}", product.name)));
+
+    Ok(inertia::render(
+        "Admin/Products/Form",
+        props! {
+            product => ProductDetails::load(product).await?,
+            choices => Choices::load().await?,
+        },
+    ))
+}
+
+pub async fn update(mut product: Product, Valid(form): Valid<ProductForm>) -> laravel::Result<Redirect> {
+    let form = form.sanitized();
+
+    update!(product {
+        limits: form.limits(),
+        price_per_month: store::credits(&form.price_per_month),
+        setup_fee: store::credits(&form.setup_fee),
+        ..&form
+    })
+    .await?;
+    product.addons().sync(&form.addon_ids).await?;
+
+    inertia::flash("success", format!("{} was saved.", product.name))?;
+
+    Ok(Redirect::back())
+}
+
+pub async fn destroy(product: Product) -> laravel::Result<Redirect> {
+    if Server::query()
+        .filter(Server::product_id.eq(product.id))
+        .exists()
+        .await?
+    {
+        inertia::flash(
+            "error",
+            "Servers were ordered from this product, so it can't be deleted. Hide it from the store instead.",
+        )?;
+
+        return Ok(Redirect::back());
+    }
+
+    let name = product.name.clone();
+    product.delete().await?;
+
+    inertia::flash("success", format!("{name} was deleted."))?;
+
+    Ok(redirect!(index))
+}
+
+#[derive(Serialize)]
+struct ProductRow {
+    id: u64,
+    name: String,
+    slug: String,
+    category: String,
+    category_slug: String,
+    game: String,
+    price_per_month_formatted: String,
+    is_visible: bool,
+    is_featured: bool,
+    stock: Option<i32>,
+}
+
+impl From<&Product> for ProductRow {
+    fn from(product: &Product) -> Self {
+        Self {
+            id: product.id,
+            name: product.name.clone(),
+            slug: product.slug.clone(),
+            category: product.category.name.clone(),
+            category_slug: product.category.slug.clone(),
+            game: product.game_template.name.clone(),
+            price_per_month_formatted: product.price_per_month.formatted(),
+            is_visible: product.is_visible,
+            is_featured: product.is_featured,
+            stock: product.stock,
+        }
+    }
+}
+
+/// A product with everything its edit page manages: its fields, options, and addons.
+#[derive(Serialize)]
+struct ProductDetails {
+    #[serde(flatten)]
+    product: Product,
+    price_per_month_formatted: String,
+    setup_fee_formatted: String,
+    addon_ids: Vec<u64>,
+    options: Vec<OptionDetails>,
+    servers_count: u64,
+    store_url: String,
+}
+
+impl ProductDetails {
+    async fn load(product: Product) -> laravel::Result<Self> {
+        let addon_ids = product
+            .addons()
+            .query()
+            .get()
+            .await?
+            .iter()
+            .map(|addon| addon.id)
+            .collect();
+        let options = product
+            .options()
+            .with(ProductOption::values.query(|values| {
+                values
+                    .order_by(ProductOptionValue::sort_order)
+                    .order_by(ProductOptionValue::id)
+            }))
+            .order_by(ProductOption::sort_order)
+            .order_by(ProductOption::id)
+            .get()
+            .await?
+            .iter()
+            .map(OptionDetails::from)
+            .collect();
+        let servers_count = Server::query()
+            .filter(Server::product_id.eq(product.id))
+            .count()
+            .await?;
+        let category = Category::find_or_fail(product.category_id).await?;
+
+        Ok(Self {
+            store_url: format!("/store/{}/{}", category.slug, product.slug),
+            price_per_month_formatted: product.price_per_month.formatted(),
+            setup_fee_formatted: product.setup_fee.formatted(),
+            product,
+            addon_ids,
+            options,
+            servers_count,
+        })
+    }
+}
+
+#[derive(Serialize)]
+struct OptionDetails {
+    id: u64,
+    name: String,
+    description: Option<String>,
+    kind: OptionKind,
+    env_key: String,
+    is_required: bool,
+    sort_order: i32,
+    values: Vec<OptionValueDetails>,
+}
+
+impl From<&ProductOption> for OptionDetails {
+    fn from(option: &ProductOption) -> Self {
+        Self {
+            id: option.id,
+            name: option.name.clone(),
+            description: option.description.clone(),
+            kind: option.kind,
+            env_key: option.env_key.clone(),
+            is_required: option.is_required,
+            sort_order: option.sort_order,
+            values: option.values.iter().map(OptionValueDetails::from).collect(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct OptionValueDetails {
+    id: u64,
+    label: String,
+    value: String,
+    price_per_month: Credits,
+    price_per_month_formatted: String,
+    is_default: bool,
+    sort_order: i32,
+}
+
+impl From<&ProductOptionValue> for OptionValueDetails {
+    fn from(value: &ProductOptionValue) -> Self {
+        Self {
+            id: value.id,
+            label: value.label.clone(),
+            value: value.value.clone(),
+            price_per_month: value.price_per_month,
+            price_per_month_formatted: value.price_per_month.formatted(),
+            is_default: value.is_default,
+            sort_order: value.sort_order,
+        }
+    }
+}
+
+/// What the product form's selects offer.
+#[derive(Serialize)]
+struct Choices {
+    categories: Vec<Choice>,
+    game_templates: Vec<TemplateChoice>,
+    addons: Vec<AddonChoice>,
+}
+
+#[derive(Serialize)]
+struct Choice {
+    id: u64,
+    name: String,
+}
+
+#[derive(Serialize)]
+struct TemplateChoice {
+    id: u64,
+    name: String,
+    variables: Vec<VariableChoice>,
+}
+
+#[derive(Serialize)]
+struct VariableChoice {
+    key: String,
+    label: String,
+}
+
+#[derive(Serialize)]
+struct AddonChoice {
+    id: u64,
+    name: String,
+    resource: AddonResource,
+    amount: u32,
+    price_per_month_formatted: String,
+    is_active: bool,
+}
+
+impl Choices {
+    async fn load() -> laravel::Result<Self> {
+        let categories = Category::query()
+            .order_by(Category::sort_order)
+            .order_by(Category::id)
+            .get()
+            .await?
+            .into_iter()
+            .map(|category| Choice {
+                id: category.id,
+                name: category.name,
+            })
+            .collect();
+        let game_templates = GameTemplate::query()
+            .order_by(GameTemplate::name)
+            .get()
+            .await?
+            .into_iter()
+            .map(|template| TemplateChoice {
+                id: template.id,
+                variables: template
+                    .variables
+                    .iter()
+                    .map(|variable| VariableChoice {
+                        key: variable.key.clone(),
+                        label: variable.label.clone(),
+                    })
+                    .collect(),
+                name: template.name,
+            })
+            .collect();
+        let addons = Addon::query()
+            .order_by(Addon::sort_order)
+            .order_by(Addon::id)
+            .get()
+            .await?
+            .into_iter()
+            .map(|addon| AddonChoice {
+                id: addon.id,
+                price_per_month_formatted: addon.price_per_month.formatted(),
+                resource: addon.resource,
+                amount: addon.amount,
+                is_active: addon.is_active,
+                name: addon.name,
+            })
+            .collect();
+
+        Ok(Self {
+            categories,
+            game_templates,
+            addons,
+        })
+    }
 }
