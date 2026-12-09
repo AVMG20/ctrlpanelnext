@@ -785,3 +785,34 @@ For the product owner unless marked (eng). Each answer becomes a requirement or 
 | Q22 | Minecraft EULA: is the notice in the product text enough, or must checkout have an explicit checkbox (CHK-10)? | The template sets `EULA=TRUE` on the customer's behalf. |
 | Q23 | (eng) Should priced option values exist at all once options are install-time only? | Keeps or removes `product_option_values.price_per_month` and the quote lines for options. |
 | Q24 | Is a per-server database feature planned? If not, remove `database_limit`. | Unused column on two tables. |
+
+## 14. Decisions
+
+The product owner delegated these calls to the engineering lead (2026-12-09). Each answers the open question with the same number; requirements above that conflict with a decision follow the decision.
+
+| # | Decision |
+|---|---|
+| D1 | Email verification is an admin setting (`require_verified_email`, default off). When on, checkout requires a verified email. |
+| D2 | Credits come from admin grants and an optional signup bonus (`Billing::signup_bonus`, default 0, demo seed sets one). Granted through `billing::add_credits`. |
+| D3 | Cancelling or termination ends the server: the container is removed and its data and backups are deleted by a queued job. Customers are told to download a backup first. No retention window in this version. |
+| D4 | "Cancel" is the only way a customer ends a server (it is the delete). A cancelled or terminated server cannot be reactivated; they buy a new one. |
+| D5 | Stock decrements at checkout and is restored when a server is cancelled or terminated. |
+| D6 | Plan changes (upgrade/downgrade within a category, pro-rated) are planned for a later version; out of scope now. |
+| D7 | `installing` is billed. `install_failed` is not: billing pauses and the unused prepaid time is refunded; a successful reinstall resumes billing. |
+| D8 | Six fixed permissions plus an owner flag (section 10). No owner-defined roles and no read-only variants in this version. |
+| D9 | `memory_mb`, `disk_mb` and `cpu_percent` are removed from `AddonResource` entirely. Specs come from packages. Forkers can add them back. |
+| D10 | Customers may change an install-time option later from the startup tab only when every value of that option has the same price; changing it reinstalls with confirmation. Priced options are fixed at purchase. |
+| D11 | Admin-suspended servers stay until an admin unsuspends or deletes them. No automatic retention limit. |
+| D12 | Checkout is blocked with a clear message when the node is offline (Docker unreachable) or there are not enough free allocations. |
+| D13 | A minimal activity log ships in this version: server actions (power, files, backups, startup, settings) visible to the owner and staff, and staff actions in the admin area. |
+| D14 | Customers can be disabled, not deleted. Disabling logs them out, blocks login, and admin-suspends their servers. The ledger is untouched. |
+| D15 | Two-factor authentication is planned for a later version. |
+| D16 | `can_afford` failing is enough; negative balances need no extra rule. |
+| D17 | Trim all trailing zeros (`8`, `12.5`, `0.055`). |
+| D18 | Backups count against backup slots only. Each backup is capped at the server's disk limit. |
+| D19 | `Billing::max_servers_per_customer` (default 10, 0 = unlimited) is enforced at checkout. Checkout is rate limited. |
+| D20 | No per-type notification preferences in this version. The 24-hour termination warning lead stays a constant. |
+| D21 | Demo mode (`APP_DEMO=true`): the login page shows the demo logins, destructive admin settings (branding uploads, staff, deleting catalog items) are read-only, and the seed can be re-run nightly. |
+| D22 | Game templates get a `eula_url` field. When set, checkout shows a required "I accept the EULA" checkbox linking to it. |
+| D23 | Priced option values stay (a premium modpack can cost more). |
+| D24 | `database_limit` is removed from products and servers; there is no database feature. |
