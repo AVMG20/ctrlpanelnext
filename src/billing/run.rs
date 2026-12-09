@@ -102,8 +102,8 @@ async fn terminate_expired(settings: &Billing, summary: &mut Summary) -> laravel
             summary.terminated += u32::from(servers::terminate(&mut server).await?);
         } else if server.termination_warned_at.is_none()
             && terminates_at.as_second() - now.as_second() <= TERMINATION_WARNING_HOURS * HOUR
+            && warn_termination(&server, terminates_at, &store_name).await?
         {
-            warn_termination(&mut server, terminates_at, &store_name).await?;
             summary.termination_warnings += 1;
         }
     }
@@ -111,21 +111,28 @@ async fn terminate_expired(settings: &Billing, summary: &mut Summary) -> laravel
     Ok(())
 }
 
-async fn warn_termination(server: &mut Server, terminates_at: Timestamp, store_name: &str) -> laravel::Result<()> {
-    let user = User::find_or_fail(server.user_id).await?;
-
-    update!(server {
-        termination_warned_at: servers::now()
+/// Claims the server's termination warning before sending it, so overlapping runs warn once.
+async fn warn_termination(server: &Server, terminates_at: Timestamp, store_name: &str) -> laravel::Result<bool> {
+    let claimed = update!(Server::query().filter(
+        Server::id.eq(server.id) & Server::termination_warned_at.is_null()
+    ) {
+        termination_warned_at: servers::now(),
     })
     .await?;
 
-    notification::to(&user)
+    if claimed == 0 {
+        return Ok(false);
+    }
+
+    notification::to(&User::find_or_fail(server.user_id).await?)
         .queue(TerminationWarning {
             store_name: store_name.to_owned(),
             server_name: server.name.clone(),
             terminates_at,
         })
-        .await
+        .await?;
+
+    Ok(true)
 }
 
 #[derive(db::FromRow)]
@@ -155,10 +162,13 @@ async fn warn_low_balances(settings: &Billing, summary: &mut Summary) -> laravel
     let now = servers::now();
     let warn_again_after = Timestamp::from_second(now.as_second() - window).unwrap_or(now);
     let store_name = Setting::get::<Branding>().await?.store_name;
+    let users = User::find_many(burns.iter().map(|burn| burn.user_id)).await?;
 
-    for burn in burns {
-        let monthly = Credits::from_units(burn.monthly);
-        let user = User::find_or_fail(burn.user_id).await?;
+    for user in users {
+        let monthly = burns
+            .iter()
+            .find(|burn| burn.user_id == user.id)
+            .map_or(Credits::ZERO, |burn| Credits::from_units(burn.monthly));
         let Some(runway) = balance::runway_seconds(user.balance, monthly) else {
             continue;
         };
