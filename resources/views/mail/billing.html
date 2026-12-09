@@ -1,0 +1,27 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block header %}
+    {{ mail.header(store_name, app_url, logo=mail_logo) }}
+{% endblock %}
+
+{% block content %}
+    <h1>{{ heading }}</h1>
+    {% for line in lines %}
+        <p>{{ line }}</p>
+    {% endfor %}
+
+    {% if highlight %}
+        {% call mail.panel() %}
+            <strong>{{ highlight }}</strong>
+        {% endcall %}
+    {% endif %}
+
+    {{ mail.button(action_label, action_url) }}
+{% endblock %}
+
+{% block footer %}
+    {% call mail.footer() %}
+        © {{ store_name }} · You get this email because you have an account with us.
+    {% endcall %}
+{% endblock %}

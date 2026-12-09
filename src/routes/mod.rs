@@ -5,6 +5,7 @@ pub mod billing;
 pub mod channels;
 pub mod checkout;
 pub mod dashboard;
+pub mod notifications;
 pub mod servers;
 pub mod store;
 pub mod web;

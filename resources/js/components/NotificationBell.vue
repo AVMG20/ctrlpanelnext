@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { usePage } from '@inertiajs/vue3';
-import { Bell, BellOff } from '@lucide/vue';
+import { Link, router, usePage } from '@inertiajs/vue3';
+import { Bell, BellOff, CheckCheck } from '@lucide/vue';
 import { computed } from 'vue';
 
+import NotificationItem from '@/components/NotificationItem.vue';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -15,6 +16,11 @@ import {
 
 const page = usePage();
 const unread = computed(() => page.props.notifications?.unread_count ?? 0);
+const recent = computed(() => page.props.notifications?.recent ?? []);
+
+function markAllRead() {
+    router.post('/notifications/reads', {}, { preserveScroll: true });
+}
 </script>
 
 <template>
@@ -30,19 +36,38 @@ const unread = computed(() => page.props.notifications?.unread_count ?? 0);
                 </span>
             </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" class="w-80">
-            <DropdownMenuLabel class="flex items-center justify-between">
+        <DropdownMenuContent align="end" class="w-88 max-w-[calc(100vw-2rem)]">
+            <DropdownMenuLabel class="flex items-center justify-between gap-2">
                 <span>Notifications</span>
-                <span v-if="unread > 0" class="text-xs font-normal text-muted-foreground">{{ unread }} unread</span>
+                <Button
+                    v-if="unread > 0"
+                    variant="ghost"
+                    size="sm"
+                    class="h-7 px-2 text-xs font-normal text-muted-foreground"
+                    @click="markAllRead"
+                >
+                    <CheckCheck class="size-3.5" />
+                    Mark all read
+                </Button>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <div class="flex flex-col items-center gap-2 px-4 py-8 text-center">
+            <div v-if="recent.length > 0" class="flex flex-col gap-0.5 p-1">
+                <NotificationItem
+                    v-for="notification in recent"
+                    :key="notification.id"
+                    :notification="notification"
+                    compact
+                />
+            </div>
+            <div v-else class="flex flex-col items-center gap-2 px-4 py-8 text-center">
                 <BellOff class="size-6 text-muted-foreground" />
                 <p class="text-sm font-medium">No notifications yet</p>
                 <p class="text-xs text-muted-foreground">Server and billing updates will show up here.</p>
             </div>
             <DropdownMenuSeparator />
-            <DropdownMenuItem disabled class="justify-center">View all</DropdownMenuItem>
+            <DropdownMenuItem as-child class="justify-center">
+                <Link href="/notifications">View all</Link>
+            </DropdownMenuItem>
         </DropdownMenuContent>
     </DropdownMenu>
 </template>

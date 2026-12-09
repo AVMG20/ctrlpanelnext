@@ -15,6 +15,7 @@ pub fn routes(route: &mut Router) {
         routes::dashboard::routes(route);
         routes::servers::routes(route);
         routes::billing::routes(route);
+        routes::notifications::routes(route);
         routes::checkout::routes(route);
     });
 

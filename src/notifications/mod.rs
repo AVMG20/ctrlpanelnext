@@ -2,6 +2,10 @@
 //! (or in a domain file next to this one) as a `#[notification]` impl with a `mail` method and a
 //! `#[via(Database)] fn database(&self, user: &User) -> DatabaseMessage` method.
 
+mod billing;
 mod database;
 
+pub use billing::{
+    BillingMail, CreditsAdjusted, LowBalanceWarning, ServerSuspendedNotice, ServerTerminatedNotice, TerminationWarning,
+};
 pub use database::{Database, DatabaseMessage};

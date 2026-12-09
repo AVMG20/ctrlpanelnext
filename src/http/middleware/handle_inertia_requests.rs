@@ -15,14 +15,21 @@ impl inertia::Middleware for HandleInertiaRequests {
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let branding = SharedBranding::resolve(Setting::get::<Branding>().await?).await?;
         let user: Option<User> = request.user().await?;
-        let unread_count = match &user {
-            Some(user) => {
+        let (unread_count, recent) = match &user {
+            Some(user) => (
                 Notification::query()
                     .filter(Notification::user_id.eq(user.id) & Notification::is_unread())
                     .count()
-                    .await?
-            }
-            None => 0,
+                    .await?,
+                Notification::query()
+                    .filter(Notification::user_id.eq(user.id))
+                    .order_by(Notification::created_at.desc())
+                    .order_by(Notification::id.desc())
+                    .limit(5)
+                    .get()
+                    .await?,
+            ),
+            None => (0, Vec::new()),
         };
 
         head::merge(
@@ -35,7 +42,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             name => laravel::config().app.name.clone(),
             branding,
             auth => json!({ "user": user.map(AuthUser::from) }),
-            notifications => json!({ "unread_count": unread_count }),
+            notifications => json!({ "unread_count": unread_count, "recent": recent }),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
         })
     }

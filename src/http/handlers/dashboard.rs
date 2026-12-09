@@ -9,7 +9,11 @@ use crate::models::{Server, ServerStatus, User};
 pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let servers = user
         .servers()
-        .filter(Server::status.is_not_in([ServerStatus::Cancelled, ServerStatus::Deleting]))
+        .filter(Server::status.is_not_in([
+            ServerStatus::Cancelled,
+            ServerStatus::Deleting,
+            ServerStatus::Terminated,
+        ]))
         .get()
         .await?;
 
