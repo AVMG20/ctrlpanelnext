@@ -12,6 +12,7 @@ pub mod runtime;
 #[path = "../database/seeders/mod.rs"]
 pub mod seeders;
 pub mod settings;
+pub mod store;
 pub mod support;
 pub mod testing;
 
