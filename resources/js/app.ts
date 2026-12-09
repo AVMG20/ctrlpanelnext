@@ -2,6 +2,7 @@ import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/vue3';
 
 import { showFlashToasts } from '@/lib/flash';
+import { syncThemePreset } from '@/lib/theme';
 
 void createInertiaApp({
     serverHead: true,
@@ -12,6 +13,7 @@ void createInertiaApp({
 
 if (typeof window !== 'undefined') {
     showFlashToasts();
+    syncThemePreset();
 }
 
 if (import.meta.env.DEV && typeof document !== 'undefined') {
