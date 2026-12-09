@@ -137,6 +137,8 @@ export interface ProductCard {
     backups: number;
     in_stock: boolean;
     category_slug: string;
+    category_name: string;
+    category_icon: string | null;
 }
 
 /** Admin-authored, server-sanitized HTML shown on every storefront page. */
@@ -180,7 +182,13 @@ export interface QuoteSummary {
     lines: QuoteLine[];
 }
 
-export type AddonResource = 'memory_mb' | 'disk_mb' | 'cpu_percent' | 'ports' | 'backups';
+export type AddonResource = 'ports' | 'backups';
+
+/** How a product offers an addon: a switch for one unit, or a quantity stepper. */
+export type AddonDisplay = 'toggle' | 'quantity';
+
+/** How the order page shows an option. A toggle switches between its first (off) and second (on) value. */
+export type OptionKind = 'select' | 'radio' | 'toggle';
 
 export interface NavItem {
     title: string;
@@ -200,7 +208,7 @@ export interface AdminProductOption {
     id: number;
     name: string;
     description: string | null;
-    kind: 'select' | 'radio';
+    kind: OptionKind;
     env_key: string;
     is_required: boolean;
     sort_order: number;

@@ -1,9 +1,11 @@
 use std::collections::BTreeMap;
 
 use app::billing::Credits;
-use app::models::{Addon, AddonResource, Category, Product, ProductOption, ProductOptionValue};
+use app::models::{
+    Addon, AddonDisplay, AddonOffer, AddonResource, Category, OptionKind, Product, ProductOption, ProductOptionValue,
+};
 use app::store::{Offer, Selection, SelectionError};
-use laravel::model::create;
+use laravel::model::{create, joined};
 use laravel::testing::prelude::*;
 
 struct Fixture {
@@ -12,7 +14,7 @@ struct Fixture {
     vanilla: ProductOptionValue,
     forge: ProductOptionValue,
     world: ProductOption,
-    memory: Addon,
+    backups: Addon,
 }
 
 async fn fixture() -> laravel::Result<Fixture> {
@@ -41,15 +43,15 @@ async fn fixture() -> laravel::Result<Fixture> {
     })
     .await?;
     create!(ProductOptionValue::factory() { product_option: &world, label: "Flat" }).await?;
-    let memory = create!(Addon::factory() {
-        name: "Memory",
-        resource: AddonResource::MemoryMb,
-        amount: 1024u32,
+    let backups = create!(Addon::factory() {
+        name: "Backups",
+        resource: AddonResource::Backups,
+        amount: 1u32,
         price_per_month: Credits::from_credits(2),
         max_quantity: 2u32,
     })
     .await?;
-    product.addons().attach(&memory).await?;
+    product.addons().attach(&backups).await?;
 
     Ok(Fixture {
         product,
@@ -57,7 +59,7 @@ async fn fixture() -> laravel::Result<Fixture> {
         vanilla,
         forge,
         world,
-        memory,
+        backups,
     })
 }
 
@@ -88,14 +90,14 @@ async fn an_empty_selection_takes_each_required_options_first_value(_app: Applic
 async fn chosen_values_and_addons_are_priced(_app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let offer = Offer::load(fixture.product).await?;
-    let chosen = selection(&[(fixture.software.id, fixture.forge.id)], &[(fixture.memory.id, 2)]);
+    let chosen = selection(&[(fixture.software.id, fixture.forge.id)], &[(fixture.backups.id, 2)]);
 
     let configured = offer.resolve(&chosen).unwrap();
     let quote = configured.quote().unwrap();
 
     assert_eq!(configured.selection(), chosen);
     assert_eq!(quote.monthly, Credits::from_units(4_000 + 1_500 + 4_000));
-    assert_eq!(quote.limits.memory_mb, offer.product.limits.memory_mb + 2048);
+    assert_eq!(quote.limits.backup_limit, offer.product.limits.backup_limit + 2);
     assert_eq!(quote.configuration.options[0].label, "Forge");
     assert_eq!(quote.configuration.addons[0].quantity, 2);
 
@@ -105,14 +107,14 @@ async fn chosen_values_and_addons_are_priced(_app: Application) -> laravel::Resu
 #[laravel::test]
 async fn the_query_string_round_trips(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
-    let chosen = selection(&[(fixture.software.id, fixture.forge.id)], &[(fixture.memory.id, 1)]);
+    let chosen = selection(&[(fixture.software.id, fixture.forge.id)], &[(fixture.backups.id, 1)]);
     let category = Category::find_or_fail(fixture.product.category_id).await?;
 
     assert_eq!(
         chosen.to_query(),
         format!(
             "options%5B{}%5D={}&addons%5B{}%5D=1",
-            fixture.software.id, fixture.forge.id, fixture.memory.id
+            fixture.software.id, fixture.forge.id, fixture.backups.id
         )
     );
 
@@ -156,9 +158,9 @@ async fn choices_must_belong_to_the_product(_app: Application) -> laravel::Resul
         (selection(&[], &[(unattached.id, 1)]), SelectionError::UnknownAddon),
         (selection(&[], &[(inactive.id, 1)]), SelectionError::UnknownAddon),
         (
-            selection(&[], &[(fixture.memory.id, 3)]),
+            selection(&[], &[(fixture.backups.id, 3)]),
             SelectionError::TooManyAddons {
-                addon: "Memory".into(),
+                addon: "Backups".into(),
                 max: 2,
             },
         ),
@@ -211,6 +213,89 @@ async fn only_listed_products_in_stock_can_be_ordered(_app: Application) -> lara
         );
         assert!(offer.configure(&Selection::default()).is_ok());
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_toggle_is_off_unless_switched_on(_app: Application) -> laravel::Result<()> {
+    let product = create!(Product::factory() { price_per_month: Credits::from_credits(4) }).await?;
+    let mods = create!(ProductOption::factory() {
+        product: &product,
+        name: "Mods",
+        kind: OptionKind::Toggle,
+        is_required: false,
+    })
+    .await?;
+    let off = create!(ProductOptionValue::factory() { product_option: &mods, value: "false" }).await?;
+    let on = create!(ProductOptionValue::factory() {
+        product_option: &mods,
+        value: "true",
+        price_per_month: Credits::from_units(500),
+        sort_order: 1,
+    })
+    .await?;
+    let offer = Offer::load(product).await?;
+
+    let default = offer.resolve(&Selection::default()).unwrap();
+    let switched_on = offer.resolve(&selection(&[(mods.id, on.id)], &[])).unwrap();
+
+    assert_eq!(default.selection(), selection(&[(mods.id, off.id)], &[]));
+    assert_eq!(default.quote().unwrap().monthly, Credits::from_credits(4));
+    assert_eq!(switched_on.quote().unwrap().monthly, Credits::from_units(4_500));
+    assert_eq!(
+        switched_on
+            .quote()
+            .unwrap()
+            .configuration
+            .environment()
+            .get(&mods.env_key)
+            .map(String::as_str),
+        Some("true")
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn addons_are_capped_by_the_products_terms(_app: Application) -> laravel::Result<()> {
+    let product = Product::factory().create().await?;
+    let ports = create!(Addon::factory() { name: "Ports", resource: AddonResource::Ports, max_quantity: 5u32 }).await?;
+    let backups = create!(Addon::factory() { name: "Backups", max_quantity: 10u32 }).await?;
+    product
+        .addons()
+        .attach((
+            &ports,
+            joined!(AddonOffer {
+                display: AddonDisplay::Toggle
+            }),
+        ))
+        .await?;
+    product
+        .addons()
+        .attach((&backups, joined!(AddonOffer { max_quantity: 3u32 })))
+        .await?;
+    let offer = Offer::load(product).await?;
+
+    assert!(
+        offer
+            .resolve(&selection(&[], &[(ports.id, 1), (backups.id, 3)]))
+            .is_ok()
+    );
+    assert_eq!(
+        offer.resolve(&selection(&[], &[(ports.id, 2)])).err(),
+        Some(SelectionError::TooManyAddons {
+            addon: "Ports".into(),
+            max: 1,
+        })
+    );
+    assert_eq!(
+        offer.resolve(&selection(&[], &[(backups.id, 4)])).err(),
+        Some(SelectionError::TooManyAddons {
+            addon: "Backups".into(),
+            max: 3,
+        })
+    );
 
     Ok(())
 }

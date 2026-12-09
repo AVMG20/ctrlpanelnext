@@ -3,9 +3,11 @@ use laravel::model::create;
 
 use super::games::{ADDONS, GAMES};
 use crate::billing::Credits;
+use laravel::model::joined;
+
 use crate::models::{
-    Addon, AddonResource, Category, DockerImage, GameTemplate, Limits, OptionKind, PortProtocol, Product,
-    ProductOption, ProductOptionValue, TemplateVariable,
+    Addon, AddonDisplay, AddonOffer, AddonResource, Category, DockerImage, GameTemplate, Limits, OptionKind,
+    PortProtocol, Product, ProductOption, ProductOptionValue, TemplateVariable,
 };
 
 /// One game the demo store sells: its template, its category, and the tiers in it.
@@ -14,8 +16,8 @@ pub struct Game {
     pub category: CategorySeed,
     pub tiers: &'static [Tier],
     pub options: &'static [OptionSeed],
-    /// Slugs from [`ADDONS`] offered on every tier.
-    pub addons: &'static [&'static str],
+    /// The addons from [`ADDONS`] offered on every tier.
+    pub addons: &'static [OfferSeed],
 }
 
 pub struct Template {
@@ -43,11 +45,12 @@ pub struct Variable {
     pub rules: Option<&'static str>,
 }
 
+/// A game's category. Its art is bundled as `public/images/games/<slug>.webp` (a 16:9 banner) and
+/// `<slug>-icon.webp`.
 pub struct CategorySeed {
     pub name: &'static str,
     pub slug: &'static str,
     pub description: &'static str,
-    pub icon: &'static str,
     pub content_before: &'static str,
     pub content_after: &'static str,
 }
@@ -83,6 +86,14 @@ pub struct ValueSeed {
     pub is_default: bool,
 }
 
+/// How a game's tiers offer one of the [`ADDONS`].
+pub struct OfferSeed {
+    pub slug: &'static str,
+    pub display: AddonDisplay,
+    /// The tiers' own cap, or `None` for the addon's.
+    pub max_quantity: Option<u32>,
+}
+
 pub struct AddonSeed {
     pub slug: &'static str,
     pub name: &'static str,
@@ -103,11 +114,6 @@ pub async fn catalog() -> laravel::Result<()> {
     for (position, game) in GAMES.iter().enumerate() {
         let template = upsert_template(&game.template).await?;
         let category = upsert_category(&game.category, position).await?;
-        let offered: Vec<u64> = addons
-            .iter()
-            .filter(|addon| game.addons.contains(&addon.slug.as_str()))
-            .map(|addon| addon.id)
-            .collect();
 
         for (position, tier) in game.tiers.iter().enumerate() {
             let product = upsert_product(tier, &category, &template, position).await?;
@@ -115,8 +121,9 @@ pub async fn catalog() -> laravel::Result<()> {
             for (position, option) in game.options.iter().enumerate() {
                 upsert_option(option, &product, position).await?;
             }
+            prune_options(game.options, &product).await?;
 
-            product.addons().sync(&offered).await?;
+            product.addons().sync(offers(game.addons, &addons)).await?;
         }
     }
 
@@ -137,6 +144,24 @@ async fn upsert_addon(seed: &AddonSeed) -> laravel::Result<Addon> {
         }),
     )
     .await
+}
+
+fn offers(seeds: &[OfferSeed], addons: &[Addon]) -> Vec<(u64, laravel::model::JoinValues<AddonOffer>)> {
+    seeds
+        .iter()
+        .filter_map(|seed| {
+            let addon = addons.iter().find(|addon| addon.slug == seed.slug)?;
+
+            Some((
+                addon.id,
+                joined!(AddonOffer {
+                    display: seed.display,
+                    max_quantity: seed.max_quantity,
+                    price_per_month: None,
+                }),
+            ))
+        })
+        .collect()
 }
 
 async fn upsert_template(seed: &Template) -> laravel::Result<GameTemplate> {
@@ -190,7 +215,8 @@ async fn upsert_category(seed: &CategorySeed, position: usize) -> laravel::Resul
         create!(Category {
             name: seed.name,
             description: seed.description,
-            icon: seed.icon,
+            icon: format!("/images/games/{}-icon.webp", seed.slug),
+            image_path: format!("/images/games/{}.webp", seed.slug),
             sort_order: position as i32,
             content_before: seed.content_before,
             content_after: seed.content_after,
@@ -260,6 +286,25 @@ async fn upsert_option(seed: &OptionSeed, product: &Product, position: usize) ->
         )
         .await?;
     }
+
+    let values: Vec<&str> = seed.values.iter().map(|value| value.value).collect();
+    ProductOptionValue::query()
+        .filter(ProductOptionValue::product_option_id.eq(option.id) & ProductOptionValue::value.is_not_in(values))
+        .delete()
+        .await?;
+
+    Ok(())
+}
+
+/// Removes options an earlier version of the demo catalog seeded, such as difficulty, which
+/// players change in-game rather than at purchase.
+async fn prune_options(seeds: &[OptionSeed], product: &Product) -> laravel::Result<()> {
+    let keys: Vec<&str> = seeds.iter().map(|seed| seed.env_key).collect();
+
+    ProductOption::query()
+        .filter(ProductOption::product_id.eq(product.id) & ProductOption::env_key.is_not_in(keys))
+        .delete()
+        .await?;
 
     Ok(())
 }

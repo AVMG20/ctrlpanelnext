@@ -18,7 +18,7 @@ import { Switch } from '@/components/ui/switch';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { describeAddon } from '@/lib/resources';
 import { slugify } from '@/lib/slug';
-import type { AddonResource, AdminProductOption, Limits, TemplateVariableChoice } from '@/types';
+import type { AddonDisplay, AddonResource, AdminProductOption, Limits, TemplateVariableChoice } from '@/types';
 
 defineOptions({ layout: AdminLayout });
 
@@ -38,10 +38,18 @@ interface Product extends Limits {
     content_after: string | null;
     price_per_month_formatted: string;
     setup_fee_formatted: string;
-    addon_ids: number[];
+    addons: AddonTerms[];
     options: AdminProductOption[];
     servers_count: number;
     store_url: string;
+}
+
+/** How the product offers an addon. Empty fields fall back to the addon's own maximum and price. */
+interface AddonTerms {
+    addon_id: number;
+    display: AddonDisplay;
+    max_quantity: number | null;
+    price_per_month: string | null;
 }
 
 interface Choices {
@@ -53,6 +61,8 @@ interface Choices {
         resource: AddonResource;
         amount: number;
         price_per_month_formatted: string;
+        max_quantity: number;
+        default_display: AddonDisplay;
         is_active: boolean;
     }[];
 }
@@ -83,7 +93,11 @@ const form = useForm({
     setup_fee: product?.setup_fee_formatted ?? '0',
     content_before: product?.content_before ?? null,
     content_after: product?.content_after ?? null,
-    addon_ids: product?.addon_ids ?? ([] as number[]),
+    addons: (product?.addons ?? []).map((terms) => ({
+        ...terms,
+        max_quantity: (terms.max_quantity ?? '') as number | string,
+        price_per_month: terms.price_per_month ?? '',
+    })),
 });
 
 const slugEdited = ref(product !== null);
@@ -109,8 +123,21 @@ const resources = [
     { key: 'backup_limit', label: 'Backup slots', unit: '' },
 ] as const;
 
-function toggleAddon(id: number, checked: boolean) {
-    form.addon_ids = checked ? [...form.addon_ids, id] : form.addon_ids.filter((candidate) => candidate !== id);
+function addonIndex(id: number): number {
+    return form.addons.findIndex((terms) => terms.addon_id === id);
+}
+
+function offerAddon(addon: Choices['addons'][number], offered: boolean) {
+    form.addons = offered
+        ? [
+              ...form.addons,
+              { addon_id: addon.id, display: addon.default_display, max_quantity: '', price_per_month: '' },
+          ]
+        : form.addons.filter((terms) => terms.addon_id !== addon.id);
+}
+
+function addonError(id: number, field: keyof AddonTerms): string | undefined {
+    return (form.errors as Record<string, string | undefined>)[`addons.${addonIndex(id)}.${field}`];
 }
 
 function optionalNumber(value: number | string): number | null {
@@ -122,6 +149,11 @@ function submit() {
         ...data,
         stock: optionalNumber(data.stock),
         database_limit: optionalNumber(data.database_limit),
+        addons: data.addons.map((terms) => ({
+            ...terms,
+            max_quantity: terms.display === 'toggle' ? null : optionalNumber(terms.max_quantity),
+            price_per_month: terms.price_per_month === '' ? null : terms.price_per_month,
+        })),
     }));
 
     if (product) {
@@ -234,7 +266,7 @@ function submit() {
                 <Card>
                     <CardHeader>
                         <CardTitle>Resources</CardTitle>
-                        <CardDescription>What every server of this plan gets. Addons can raise them.</CardDescription>
+                        <CardDescription>What every server of this plan gets.</CardDescription>
                     </CardHeader>
                     <CardContent class="grid gap-4 sm:grid-cols-3">
                         <div v-for="resource in resources" :key="resource.key" class="grid gap-2">
@@ -283,7 +315,7 @@ function submit() {
                                 v-model="form.price_per_month"
                                 inputmode="decimal"
                                 required
-                                placeholder="4.000"
+                                placeholder="4"
                                 :aria-invalid="!!form.errors.price_per_month"
                             />
                             <InputError :message="form.errors.price_per_month" />
@@ -324,37 +356,81 @@ function submit() {
                 <Card>
                     <CardHeader>
                         <CardTitle>Addons</CardTitle>
-                        <CardDescription>Upsells customers may add to this plan.</CardDescription>
+                        <CardDescription>
+                            Upsells customers may add to this plan, shown as a switch (one unit) or a quantity stepper.
+                            Leave the maximum or price empty to use the addon's own.
+                        </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <p v-if="choices.addons.length === 0" class="text-sm text-muted-foreground">
                             No addons yet.
                             <Link href="/admin/addons/create" class="text-primary hover:underline">Create one</Link>.
                         </p>
-                        <div v-else class="grid gap-2 sm:grid-cols-2">
-                            <Label
-                                v-for="addon in choices.addons"
-                                :key="addon.id"
-                                class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal has-[[data-state=checked]]:border-primary/60 has-[[data-state=checked]]:bg-primary/5"
-                            >
-                                <Checkbox
-                                    :model-value="form.addon_ids.includes(addon.id)"
-                                    class="mt-0.5"
-                                    @update:model-value="(checked) => toggleAddon(addon.id, checked === true)"
-                                />
-                                <span class="min-w-0">
-                                    <span class="flex items-center gap-2 font-medium">
-                                        {{ addon.name }}
-                                        <Badge v-if="!addon.is_active" variant="outline">Inactive</Badge>
+                        <ul v-else class="divide-y rounded-lg border">
+                            <li v-for="addon in choices.addons" :key="addon.id" class="flex flex-col gap-3 p-3">
+                                <Label class="flex cursor-pointer items-start gap-3 font-normal">
+                                    <Checkbox
+                                        :model-value="addonIndex(addon.id) !== -1"
+                                        class="mt-0.5"
+                                        @update:model-value="(checked) => offerAddon(addon, checked === true)"
+                                    />
+                                    <span class="min-w-0">
+                                        <span class="flex items-center gap-2 font-medium">
+                                            {{ addon.name }}
+                                            <Badge v-if="!addon.is_active" variant="outline">Inactive</Badge>
+                                        </span>
+                                        <span class="text-xs text-muted-foreground">
+                                            {{ describeAddon(addon.resource, addon.amount) }} ·
+                                            {{ addon.price_per_month_formatted }} / mo · up to
+                                            {{ addon.max_quantity }}
+                                        </span>
                                     </span>
-                                    <span class="text-xs text-muted-foreground">
-                                        {{ describeAddon(addon.resource, addon.amount) }} ·
-                                        {{ addon.price_per_month_formatted }} / mo
-                                    </span>
-                                </span>
-                            </Label>
-                        </div>
-                        <InputError :message="form.errors.addon_ids" />
+                                </Label>
+                                <div v-if="addonIndex(addon.id) !== -1" class="grid gap-3 pl-7 sm:grid-cols-3">
+                                    <div class="grid gap-1.5">
+                                        <Label :for="`addon-${addon.id}-display`" class="text-xs">Shown as</Label>
+                                        <Select v-model="form.addons[addonIndex(addon.id)].display">
+                                            <SelectTrigger :id="`addon-${addon.id}-display`" size="sm" class="w-full">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="toggle">Switch</SelectItem>
+                                                <SelectItem value="quantity">Quantity</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div
+                                        v-if="form.addons[addonIndex(addon.id)].display === 'quantity'"
+                                        class="grid gap-1.5"
+                                    >
+                                        <Label :for="`addon-${addon.id}-max`" class="text-xs">Maximum</Label>
+                                        <Input
+                                            :id="`addon-${addon.id}-max`"
+                                            v-model="form.addons[addonIndex(addon.id)].max_quantity"
+                                            type="number"
+                                            min="1"
+                                            class="h-8"
+                                            :placeholder="String(addon.max_quantity)"
+                                        />
+                                        <InputError :message="addonError(addon.id, 'max_quantity')" />
+                                    </div>
+                                    <div class="grid gap-1.5">
+                                        <Label :for="`addon-${addon.id}-price`" class="text-xs"
+                                            >Credits / month each</Label
+                                        >
+                                        <Input
+                                            :id="`addon-${addon.id}-price`"
+                                            v-model="form.addons[addonIndex(addon.id)].price_per_month"
+                                            inputmode="decimal"
+                                            class="h-8"
+                                            :placeholder="addon.price_per_month_formatted"
+                                        />
+                                        <InputError :message="addonError(addon.id, 'price_per_month')" />
+                                    </div>
+                                </div>
+                            </li>
+                        </ul>
+                        <InputError :message="form.errors.addons" />
                     </CardContent>
                 </Card>
             </form>

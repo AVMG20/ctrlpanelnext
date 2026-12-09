@@ -37,7 +37,7 @@ impl QuoteSummary {
         let addons = quote.configuration.addons.iter().map(|addon| {
             QuoteLine::new(
                 addon.name.clone(),
-                Some(format!("× {}", addon.quantity)),
+                (addon.quantity > 1).then(|| format!("× {}", addon.quantity)),
                 addon.price_per_month * i64::from(addon.quantity),
             )
         });

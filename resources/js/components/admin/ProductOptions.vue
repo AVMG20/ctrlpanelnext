@@ -21,7 +21,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import type { AdminOptionValue, AdminProductOption, TemplateVariableChoice } from '@/types';
+import type { AdminOptionValue, AdminProductOption, OptionKind, TemplateVariableChoice } from '@/types';
 
 const props = defineProps<{
     productId: number;
@@ -105,6 +105,17 @@ function destroy(url: string) {
     router.delete(url, { preserveScroll: true });
 }
 
+const kindLabels: Record<OptionKind, string> = { radio: 'Cards', select: 'Dropdown', toggle: 'Switch' };
+
+/** A switch has two values: the first is off, the second on. */
+function isFull(option: AdminProductOption): boolean {
+    return option.kind === 'toggle' && option.values.length >= 2;
+}
+
+function switchState(option: AdminProductOption, index: number): string | null {
+    return option.kind === 'toggle' && index < 2 ? (index === 0 ? 'Off' : 'On') : null;
+}
+
 function variableLabel(key: string): string {
     return props.variables.find((variable) => variable.key === key)?.label ?? key;
 }
@@ -149,8 +160,10 @@ function variableLabel(key: string): string {
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <p class="font-medium">{{ option.name }}</p>
-                            <Badge variant="outline">{{ option.kind === 'radio' ? 'Cards' : 'Dropdown' }}</Badge>
-                            <Badge v-if="option.is_required" variant="secondary">Required</Badge>
+                            <Badge variant="outline">{{ kindLabels[option.kind] }}</Badge>
+                            <Badge v-if="option.is_required && option.kind !== 'toggle'" variant="secondary"
+                                >Required</Badge
+                            >
                         </div>
                         <p class="mt-1 text-xs text-muted-foreground">
                             Sets <code class="font-mono">{{ option.env_key }}</code> ({{
@@ -159,7 +172,13 @@ function variableLabel(key: string): string {
                         </p>
                     </div>
                     <div class="flex gap-1">
-                        <Button type="button" variant="ghost" size="sm" @click="openValue(option, null)">
+                        <Button
+                            v-if="!isFull(option)"
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            @click="openValue(option, null)"
+                        >
                             <Plus /> Value
                         </Button>
                         <Button
@@ -184,7 +203,7 @@ function variableLabel(key: string): string {
                 </div>
                 <ul v-if="option.values.length > 0" class="divide-y">
                     <li
-                        v-for="value in option.values"
+                        v-for="(value, index) in option.values"
                         :key="value.id"
                         class="flex items-center gap-3 px-4 py-2.5 text-sm"
                     >
@@ -194,6 +213,9 @@ function variableLabel(key: string): string {
                             :aria-label="value.is_default ? 'Default' : undefined"
                         />
                         <span class="min-w-0 flex-1 truncate">
+                            <Badge v-if="switchState(option, index)" variant="secondary" class="mr-1">{{
+                                switchState(option, index)
+                            }}</Badge>
                             {{ value.label }}
                             <code class="ml-1 font-mono text-xs text-muted-foreground">{{ value.value }}</code>
                         </span>
@@ -220,7 +242,15 @@ function variableLabel(key: string): string {
                         </ConfirmDialog>
                     </li>
                 </ul>
-                <p v-else class="px-4 py-3 text-sm text-muted-foreground">Add at least one value customers can pick.</p>
+                <p v-else-if="option.kind !== 'toggle'" class="px-4 py-3 text-sm text-muted-foreground">
+                    Add at least one value customers can pick.
+                </p>
+                <p
+                    v-if="option.kind === 'toggle' && option.values.length !== 2"
+                    class="border-t px-4 py-3 text-sm text-warning"
+                >
+                    A switch needs two values: the first is off, the second on. Until then it's shown as cards.
+                </p>
             </div>
         </CardContent>
     </Card>
@@ -250,6 +280,7 @@ function variableLabel(key: string): string {
                             <SelectContent>
                                 <SelectItem value="radio">Cards</SelectItem>
                                 <SelectItem value="select">Dropdown</SelectItem>
+                                <SelectItem value="toggle">Switch (two values)</SelectItem>
                             </SelectContent>
                         </Select>
                         <InputError :message="optionForm.errors.kind" />
@@ -275,6 +306,7 @@ function variableLabel(key: string): string {
                         <InputError :message="optionForm.errors.sort_order" />
                     </div>
                     <Label
+                        v-if="optionForm.kind !== 'toggle'"
                         class="flex items-center justify-between gap-3 self-end rounded-md border px-3 py-2 font-normal"
                     >
                         Required

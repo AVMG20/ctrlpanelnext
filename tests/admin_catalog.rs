@@ -1,7 +1,7 @@
 use app::billing::Credits;
 use app::models::{
-    Addon, AddonResource, Category, GameTemplate, Product, ProductOption, ProductOptionValue, Server, TemplateVariable,
-    User,
+    Addon, AddonResource, Category, GameTemplate, OptionKind, Product, ProductOption, ProductOptionValue, Server,
+    TemplateVariable, User,
 };
 use laravel::db::Json;
 use laravel::http::client::Attachment;
@@ -50,7 +50,7 @@ fn product_input(category: &Category, template: &GameTemplate) -> serde_json::Va
         "setup_fee": "0.125",
         "content_before": "<p onclick=\"steal()\">Hello</p><script>alert(1)</script>",
         "content_after": "<p></p>",
-        "addon_ids": [],
+        "addons": [],
     })
 }
 
@@ -211,7 +211,9 @@ async fn admins_create_products_with_exact_prices(app: Application) -> laravel::
     let template = template().await?;
     let addon = Addon::factory().create().await?;
     let mut input = product_input(&category, &template);
-    input["addon_ids"] = json!([addon.id]);
+    input["addons"] = json!([
+        { "addon_id": addon.id, "display": "quantity", "max_quantity": 3, "price_per_month": "0.25" },
+    ]);
 
     app.post("/admin/products")
         .acting_as(&admin)
@@ -227,7 +229,13 @@ async fn admins_create_products_with_exact_prices(app: Application) -> laravel::
     assert_eq!(product.content_after, None);
     app.assert_database_has(
         "addon_product",
-        json!({ "addon_id": addon.id, "product_id": product.id }),
+        json!({
+            "addon_id": addon.id,
+            "product_id": product.id,
+            "display": "quantity",
+            "max_quantity": 3,
+            "price_per_month": 250,
+        }),
     )
     .await;
 
@@ -237,9 +245,71 @@ async fn admins_create_products_with_exact_prices(app: Application) -> laravel::
         .assert_ok()
         .assert_inertia()
         .component("Admin/Products/Form")
-        .equals("product.price_per_month_formatted", "4.500")
-        .equals("product.addon_ids", json!([addon.id]))
+        .equals("product.price_per_month_formatted", "4.5")
+        .equals(
+            "product.addons",
+            json!([{ "addon_id": addon.id, "display": "quantity", "max_quantity": 3, "price_per_month": "0.25" }]),
+        )
         .equals("choices.game_templates.0.variables.0.key", "TYPE");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn products_set_how_each_addon_is_offered(app: Application) -> laravel::Result<()> {
+    let admin = admin().await?;
+    let category = Category::factory().create().await?;
+    let template = template().await?;
+    let product = create!(Product::factory() { category: &category, game_template: &template }).await?;
+    let backups = Addon::factory().create().await?;
+    let ports = create!(Addon::factory() { resource: AddonResource::Ports }).await?;
+    let mut input = product_input(&category, &template);
+
+    input["addons"] = json!([
+        { "addon_id": backups.id, "display": "quantity", "max_quantity": 0, "price_per_month": "0.0001" },
+        { "addon_id": 9999, "display": "spinner" },
+    ]);
+    app.put(format!("/admin/products/{}", product.id))
+        .acting_as(&admin)
+        .json(input.clone())
+        .await
+        .assert_invalid(&[
+            "addons.0.max_quantity",
+            "addons.0.price_per_month",
+            "addons.1.addon_id",
+            "addons.1.display",
+        ]);
+
+    input["addons"] = json!([
+        { "addon_id": backups.id, "display": "quantity" },
+        { "addon_id": backups.id, "display": "toggle" },
+    ]);
+    app.put(format!("/admin/products/{}", product.id))
+        .acting_as(&admin)
+        .json(input.clone())
+        .await
+        .assert_invalid(&["addons.1.addon_id"]);
+
+    input["addons"] = json!([
+        { "addon_id": backups.id, "display": "toggle", "max_quantity": 4 },
+        { "addon_id": ports.id, "display": "quantity", "max_quantity": 2 },
+    ]);
+    app.put(format!("/admin/products/{}", product.id))
+        .acting_as(&admin)
+        .json(input)
+        .await
+        .assert_redirect();
+
+    app.assert_database_has(
+        "addon_product",
+        json!({ "addon_id": backups.id, "product_id": product.id, "display": "toggle", "max_quantity": null }),
+    )
+    .await;
+    app.assert_database_has(
+        "addon_product",
+        json!({ "addon_id": ports.id, "product_id": product.id, "display": "quantity", "max_quantity": 2 }),
+    )
+    .await;
 
     Ok(())
 }
@@ -389,15 +459,70 @@ async fn option_values_keep_a_single_default(app: Application) -> laravel::Resul
 }
 
 #[laravel::test]
+async fn a_toggle_option_has_an_off_and_an_on_value(app: Application) -> laravel::Result<()> {
+    let admin = admin().await?;
+    let template = template().await?;
+    let product = create!(Product::factory() { game_template: &template }).await?;
+    let option =
+        create!(ProductOption::factory() { product: &product, env_key: "TYPE", kind: OptionKind::Toggle }).await?;
+    create!(ProductOptionValue::factory() { product_option: &option, value: "false" }).await?;
+    create!(ProductOptionValue::factory() { product_option: &option, value: "true" }).await?;
+
+    app.post(format!("/admin/product-options/{}/values", option.id))
+        .acting_as(&admin)
+        .json(json!({ "label": "Maybe", "value": "maybe", "price_per_month": "0" }))
+        .await
+        .assert_invalid(&["value"]);
+
+    let other = create!(Product::factory() { game_template: &template }).await?;
+    let cards = create!(ProductOption::factory() { product: &other, env_key: "TYPE" }).await?;
+    for value in ["a", "b", "c"] {
+        create!(ProductOptionValue::factory() { product_option: &cards, value }).await?;
+    }
+
+    app.put(format!("/admin/product-options/{}", cards.id))
+        .acting_as(&admin)
+        .json(json!({ "name": "Software", "kind": "toggle", "env_key": "TYPE" }))
+        .await
+        .assert_invalid(&["kind"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn categories_may_use_bundled_icons(app: Application) -> laravel::Result<()> {
+    let admin = admin().await?;
+    let category = Category::factory().create().await?;
+
+    app.put(format!("/admin/categories/{}", category.id))
+        .acting_as(&admin)
+        .json(json!({ "name": "Minecraft", "slug": "minecraft", "icon": "/images/games/minecraft-icon.webp" }))
+        .await
+        .assert_redirect();
+    assert_eq!(
+        Category::find_or_fail(category.id).await?.icon.as_deref(),
+        Some("/images/games/minecraft-icon.webp")
+    );
+
+    app.put(format!("/admin/categories/{}", category.id))
+        .acting_as(&admin)
+        .json(json!({ "name": "Minecraft", "slug": "minecraft", "icon": "javascript:alert(1)" }))
+        .await
+        .assert_invalid(&["icon"]);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn admins_manage_addons(app: Application) -> laravel::Result<()> {
     let admin = admin().await?;
     let product = Product::factory().create().await?;
     let input = json!({
-        "name": "Extra memory",
-        "slug": "extra-memory",
-        "description": "1 GB more",
-        "resource": "memory_mb",
-        "amount": 1024,
+        "name": "Extra backups",
+        "slug": "extra-backups",
+        "description": "Two more backups",
+        "resource": "backups",
+        "amount": 2,
         "price_per_month": "2.25",
         "max_quantity": 4,
         "is_active": true,
@@ -410,8 +535,8 @@ async fn admins_manage_addons(app: Application) -> laravel::Result<()> {
         .await
         .assert_redirect_to("/admin/addons");
 
-    let addon = Addon::first_where(Addon::slug.eq("extra-memory")).await?.unwrap();
-    assert_eq!(addon.resource, AddonResource::MemoryMb);
+    let addon = Addon::first_where(Addon::slug.eq("extra-backups")).await?.unwrap();
+    assert_eq!(addon.resource, AddonResource::Backups);
     assert_eq!(addon.price_per_month, Credits::from_units(2_250));
     app.assert_database_has(
         "addon_product",
@@ -421,9 +546,21 @@ async fn admins_manage_addons(app: Application) -> laravel::Result<()> {
 
     app.post("/admin/addons")
         .acting_as(&admin)
-        .json(input)
+        .json(input.clone())
         .await
         .assert_invalid(&["slug"]);
+
+    for resource in ["memory_mb", "disk_mb", "cpu_percent", "swap_mb"] {
+        let mut removed = input.clone();
+        removed["slug"] = json!(format!("extra-{resource}"));
+        removed["resource"] = json!(resource);
+
+        app.post("/admin/addons")
+            .acting_as(&admin)
+            .json(removed)
+            .await
+            .assert_invalid(&["resource"]);
+    }
 
     app.post("/admin/addons")
         .acting_as(&admin)
@@ -434,10 +571,10 @@ async fn admins_manage_addons(app: Application) -> laravel::Result<()> {
     app.put(format!("/admin/addons/{}", addon.id))
         .acting_as(&admin)
         .json(json!({
-            "name": "Extra memory",
-            "slug": "extra-memory",
-            "resource": "memory_mb",
-            "amount": 2048,
+            "name": "Extra backups",
+            "slug": "extra-backups",
+            "resource": "backups",
+            "amount": 3,
             "price_per_month": "3",
             "max_quantity": 2,
             "is_active": false,
@@ -447,7 +584,7 @@ async fn admins_manage_addons(app: Application) -> laravel::Result<()> {
         .assert_redirect_to("/admin/addons");
 
     let addon = Addon::find_or_fail(addon.id).await?;
-    assert_eq!(addon.amount, 2048);
+    assert_eq!(addon.amount, 3);
     assert!(!addon.is_active);
     app.assert_database_empty("addon_product").await;
 
@@ -456,7 +593,7 @@ async fn admins_manage_addons(app: Application) -> laravel::Result<()> {
         .await
         .assert_inertia()
         .component("Admin/Addons/Form")
-        .equals("addon.price_per_month_formatted", "3.000");
+        .equals("addon.price_per_month_formatted", "3");
 
     app.delete(format!("/admin/addons/{}", addon.id))
         .acting_as(&admin)

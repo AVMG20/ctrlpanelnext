@@ -6,12 +6,15 @@ use serde::{Deserialize, Serialize};
 use crate::billing::Credits;
 use crate::models::Product;
 
+/// How the order page shows an option: a dropdown, radio cards, or a switch between exactly two
+/// values (the first is "off", the second "on").
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum OptionKind {
     #[default]
     Select,
     Radio,
+    Toggle,
 }
 
 /// A configurable choice on a product, such as Minecraft's server software, that sets one of

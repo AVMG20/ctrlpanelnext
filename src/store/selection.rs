@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 
 use crate::billing::pricing::{self, AddonChoice, OptionChoice, PricingError, Quote};
-use crate::models::{Addon, Category, Product, ProductOption, ProductOptionValue};
+use crate::models::{Addon, Category, OfferedAddon, OptionKind, Product, ProductOption, ProductOptionValue};
 
 /// What a customer configured on a product page, carried from the configurator to checkout in
 /// the query string: `?options[<option id>]=<value id>&addons[<addon id>]=<quantity>`.
@@ -61,8 +61,8 @@ pub struct Offer {
     pub category: Category,
     /// The product's options in display order, with their values loaded in display order.
     pub options: Vec<ProductOption>,
-    /// The active addons offered on the product, in display order.
-    pub addons: Vec<Addon>,
+    /// The active addons offered on the product with the product's terms, in display order.
+    pub addons: Vec<OfferedAddon>,
 }
 
 impl Offer {
@@ -83,10 +83,13 @@ impl Offer {
 
         let addons = product
             .addons()
-            .query()
-            .filter(Addon::is_active.eq(true))
-            .order_by(Addon::sort_order)
-            .order_by(Addon::id)
+            .joined()
+            .query(|addons| {
+                addons
+                    .filter(Addon::is_active.eq(true))
+                    .order_by(Addon::sort_order)
+                    .order_by(Addon::id)
+            })
             .get()
             .await?;
 
@@ -146,11 +149,12 @@ impl Offer {
         let mut addons = Vec::new();
         for addon in &self.addons {
             let quantity = selection.addons.get(&addon.id).copied().unwrap_or(0);
+            let max = addon.join.max_quantity_of(addon);
 
-            if quantity > addon.max_quantity {
+            if quantity > max {
                 return Err(SelectionError::TooManyAddons {
                     addon: addon.name.clone(),
-                    max: addon.max_quantity,
+                    max,
                 });
             }
 
@@ -168,7 +172,7 @@ impl Offer {
 }
 
 /// The value chosen for an option: the selected one, else the option's default, else (for a
-/// required option) its first value.
+/// required option or a toggle, which is always off or on) its first value.
 fn chosen_value<'a>(
     option: &'a ProductOption,
     selected: Option<&u64>,
@@ -185,7 +189,7 @@ fn chosen_value<'a>(
         ),
         None => match option.values.iter().find(|value| value.is_default) {
             Some(value) => Some(value),
-            None if option.is_required => values.next(),
+            None if option.is_required || option.kind == OptionKind::Toggle => values.next(),
             None => None,
         },
     };

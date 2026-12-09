@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::billing::Credits;
-use crate::models::{Addon, AddonResource, Limits, Product, ProductOption, ProductOptionValue};
+use crate::models::{AddonResource, Limits, OfferedAddon, Product, ProductOption, ProductOptionValue};
 
 /// Prices are monthly, and a billing month is defined as 730 hours.
 pub const HOURS_PER_MONTH: i64 = 730;
@@ -14,10 +14,10 @@ pub struct OptionChoice<'a> {
     pub value: &'a ProductOptionValue,
 }
 
-/// How many units of an addon a customer wants.
+/// How many units of an addon a customer wants, on the terms the product offers it.
 #[derive(Clone, Copy)]
 pub struct AddonChoice<'a> {
-    pub addon: &'a Addon,
+    pub addon: &'a OfferedAddon,
     pub quantity: u32,
 }
 
@@ -112,7 +112,8 @@ pub fn quote(
     }
 
     for choice in addons.iter().filter(|choice| choice.quantity > 0) {
-        let addon = choice.addon;
+        let addon = &choice.addon.model;
+        let terms = &choice.addon.join;
 
         if !addon.is_active {
             return Err(PricingError::AddonUnavailable {
@@ -120,14 +121,16 @@ pub fn quote(
             });
         }
 
-        if choice.quantity > addon.max_quantity {
+        let max = terms.max_quantity_of(addon);
+        if choice.quantity > max {
             return Err(PricingError::TooManyAddons {
                 addon: addon.name.clone(),
-                max: addon.max_quantity,
+                max,
             });
         }
 
-        monthly += addon.price_per_month * i64::from(choice.quantity);
+        let price_per_month = terms.price_of(addon);
+        monthly += price_per_month * i64::from(choice.quantity);
         raise(
             &mut limits,
             addon.resource,
@@ -139,7 +142,7 @@ pub fn quote(
             resource: addon.resource,
             amount: addon.amount,
             quantity: choice.quantity,
-            price_per_month: addon.price_per_month,
+            price_per_month,
         });
     }
 
@@ -170,9 +173,6 @@ pub fn amount_due(monthly: Credits, elapsed_seconds: i64, already_charged: Credi
 
 fn raise(limits: &mut Limits, resource: AddonResource, amount: u32) {
     let limit = match resource {
-        AddonResource::MemoryMb => &mut limits.memory_mb,
-        AddonResource::DiskMb => &mut limits.disk_mb,
-        AddonResource::CpuPercent => &mut limits.cpu_percent,
         AddonResource::Ports => &mut limits.port_limit,
         AddonResource::Backups => &mut limits.backup_limit,
     };

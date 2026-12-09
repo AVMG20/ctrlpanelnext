@@ -30,7 +30,7 @@ impl Credits {
         self.0 < 0
     }
 
-    /// The amount as the frontend shows it, such as `12.345` or `-0.500`.
+    /// The amount as the frontend shows it, without trailing zeros: `12.345`, `4.5`, `4`, or `-0.5`.
     pub fn formatted(self) -> String {
         self.to_string()
     }
@@ -42,7 +42,14 @@ impl fmt::Display for Credits {
         let units = self.0.unsigned_abs();
         let per_credit = Self::UNITS_PER_CREDIT.unsigned_abs();
 
-        write!(f, "{sign}{}.{:03}", units / per_credit, units % per_credit)
+        let (whole, fraction) = (units / per_credit, units % per_credit);
+
+        if fraction == 0 {
+            return write!(f, "{sign}{whole}");
+        }
+
+        let fraction = format!("{fraction:03}");
+        write!(f, "{sign}{whole}.{}", fraction.trim_end_matches('0'))
     }
 }
 

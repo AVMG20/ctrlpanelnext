@@ -93,7 +93,7 @@ function destroy(category: CategoryRow) {
                     </TableCell>
                     <TableCell>
                         <Link :href="`/admin/categories/${category.id}/edit`" class="flex items-center gap-3">
-                            <CategoryIcon :icon="category.icon" :image-url="category.image_url" class="size-9" />
+                            <CategoryIcon :icon="category.icon" class="size-9" />
                             <div class="min-w-0">
                                 <p class="font-medium">{{ category.name }}</p>
                                 <p class="text-xs text-muted-foreground">/store/{{ category.slug }}</p>

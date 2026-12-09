@@ -14,7 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import AdminLayout from '@/layouts/AdminLayout.vue';
-import { categoryIcons } from '@/lib/category-icons';
+import { categoryIcons, isIconImage } from '@/lib/category-icons';
 import { slugify } from '@/lib/slug';
 import { cn } from '@/lib/utils';
 
@@ -45,6 +45,8 @@ const form = useForm({
     image: null as File | null,
     remove_image: false,
 });
+
+const bundledIcon = isIconImage(props.category?.icon) ? props.category.icon : null;
 
 const slugEdited = ref(props.category !== null);
 watch(
@@ -156,11 +158,30 @@ function submit() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Icon</CardTitle>
-                    <CardDescription>An uploaded image replaces the icon.</CardDescription>
+                    <CardTitle>Icon and banner</CardTitle>
+                    <CardDescription
+                        >The icon marks the game in lists; the banner heads its store pages.</CardDescription
+                    >
                 </CardHeader>
                 <CardContent class="flex flex-col gap-5">
                     <div role="radiogroup" aria-label="Icon" class="grid grid-cols-6 gap-1.5">
+                        <button
+                            v-if="bundledIcon"
+                            type="button"
+                            role="radio"
+                            :aria-checked="form.icon === bundledIcon"
+                            aria-label="Game art"
+                            title="Game art"
+                            :class="
+                                cn(
+                                    'flex aspect-square items-center justify-center overflow-hidden rounded-md border transition-colors hover:border-primary/50',
+                                    form.icon === bundledIcon && 'border-primary ring-1 ring-primary/40',
+                                )
+                            "
+                            @click="form.icon = bundledIcon"
+                        >
+                            <img :src="bundledIcon" alt="" class="size-full object-cover" />
+                        </button>
                         <button
                             v-for="(icon, name) in categoryIcons"
                             :key="name"
@@ -182,13 +203,13 @@ function submit() {
                     </div>
                     <InputError :message="form.errors.icon" />
                     <div class="grid gap-2">
-                        <Label for="image">Image</Label>
+                        <Label for="image">Banner</Label>
                         <ImageUpload
                             id="image"
                             v-model:file="form.image"
                             v-model:remove="form.remove_image"
                             :current-url="category?.image_url ?? null"
-                            hint="PNG, JPG, or WebP up to 2 MB. Square works best."
+                            hint="PNG, JPG, or WebP up to 2 MB, in 16:9 (such as 1280 × 720)."
                         />
                         <InputError :message="form.errors.image" />
                     </div>

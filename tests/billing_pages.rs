@@ -30,20 +30,20 @@ async fn the_billing_page_shows_balance_burn_rate_servers_and_ledger(app: Applic
         .assert_inertia()
         .component("Billing/Index")
         .equals("balance", 9_900)
-        .equals("balance_formatted", "9.900")
-        .equals("burn.monthly_formatted", "73.000")
-        .equals("burn.hourly_formatted", "0.100")
+        .equals("balance_formatted", "9.9")
+        .equals("burn.monthly_formatted", "73")
+        .equals("burn.hourly_formatted", "0.1")
         .equals("burn.hours_left", 99)
         .equals("burn.is_low", false)
         .has_count("servers", 1)
         .equals("servers.0.uuid", server.uuid.to_string())
-        .equals("servers.0.hourly_formatted", "0.100")
-        .equals("servers.0.refund_formatted", "0.100")
+        .equals("servers.0.hourly_formatted", "0.1")
+        .equals("servers.0.refund_formatted", "0.1")
         .has_count("transactions.data", 2)
         .equals("transactions.data.0.kind", "server_charge")
         .equals("transactions.data.0.amount", -100)
         .equals("transactions.data.0.server", "Survival")
-        .equals("transactions.data.0.balance_after_formatted", "9.900");
+        .equals("transactions.data.0.balance_after_formatted", "9.9");
 
     Ok(())
 }

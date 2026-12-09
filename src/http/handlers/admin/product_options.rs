@@ -39,6 +39,7 @@ pub async fn store(product: Product, Valid(form): Valid<OptionForm>) -> laravel:
 pub async fn update(mut product_option: ProductOption, Valid(form): Valid<OptionForm>) -> laravel::Result<Redirect> {
     let product = Product::find_or_fail(product_option.product_id).await?;
     check_variable(&product, Some(product_option.id), &form.env_key).await?;
+    check_toggle(&product_option, form.kind).await?;
 
     update!(product_option { ..form }).await?;
 
@@ -54,6 +55,20 @@ pub async fn destroy(product_option: ProductOption) -> laravel::Result<Redirect>
     inertia::flash("success", format!("The {name} option was deleted."))?;
 
     Ok(Redirect::back())
+}
+
+/// A toggle switches between an "off" and an "on" value, so an option with more can't become one.
+async fn check_toggle(option: &ProductOption, kind: OptionKind) -> laravel::Result<()> {
+    if kind != OptionKind::Toggle {
+        return Ok(());
+    }
+
+    let values = option.values().count().await?;
+    if values > 2 {
+        invalid!(kind => format!("A toggle has two values, off and on, but this option has {values}."));
+    }
+
+    Ok(())
 }
 
 /// An option must set one of the game template's variables, and only one option per product may

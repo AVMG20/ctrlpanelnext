@@ -1,7 +1,9 @@
 use app::billing::Credits;
-use app::models::{Addon, AddonResource, Category, Product, ProductOption, ProductOptionValue, Setting, User};
+use app::models::{
+    Addon, AddonDisplay, AddonOffer, AddonResource, Category, Product, ProductOption, ProductOptionValue, Setting, User,
+};
 use app::settings::StoreContent;
-use laravel::model::create;
+use laravel::model::{create, joined, update};
 use laravel::testing::prelude::*;
 
 struct Catalog {
@@ -10,7 +12,7 @@ struct Catalog {
     software: ProductOption,
     vanilla: ProductOptionValue,
     forge: ProductOptionValue,
-    memory: Addon,
+    backups: Addon,
 }
 
 async fn catalog() -> laravel::Result<Catalog> {
@@ -38,15 +40,15 @@ async fn catalog() -> laravel::Result<Catalog> {
         sort_order: 1,
     })
     .await?;
-    let memory = create!(Addon::factory() {
-        name: "Extra memory",
-        resource: AddonResource::MemoryMb,
-        amount: 1024u32,
+    let backups = create!(Addon::factory() {
+        name: "Extra backup slot",
+        resource: AddonResource::Backups,
+        amount: 1u32,
         price_per_month: Credits::from_credits(2),
         max_quantity: 4u32,
     })
     .await?;
-    product.addons().attach(&memory).await?;
+    product.addons().attach(&backups).await?;
 
     Ok(Catalog {
         category,
@@ -54,7 +56,7 @@ async fn catalog() -> laravel::Result<Catalog> {
         software,
         vanilla,
         forge,
-        memory,
+        backups,
     })
 }
 
@@ -78,10 +80,10 @@ async fn the_configurator_quotes_the_defaults(app: Application) -> laravel::Resu
         .equals("selection.addons", json!({}))
         .equals("selection_error", json!(null))
         .equals("quote.monthly", 4_000)
-        .equals("quote.monthly_formatted", "4.000")
+        .equals("quote.monthly_formatted", "4")
         .equals("quote.hourly_formatted", "0.005")
-        .equals("quote.setup_fee_formatted", "1.000")
-        .equals("quote.limits.memory_mb", 2048)
+        .equals("quote.setup_fee_formatted", "1")
+        .equals("quote.limits.backup_limit", 1)
         .equals("is_preview", false);
 
     Ok(())
@@ -96,18 +98,19 @@ async fn the_quote_follows_the_selection_in_the_query_string(app: Application) -
         product_url(&catalog),
         catalog.software.id,
         catalog.forge.id,
-        catalog.memory.id
+        catalog.backups.id
     ))
     .await
     .assert_ok()
     .assert_inertia()
     .equals(&format!("selection.options.{}", catalog.software.id), catalog.forge.id)
-    .equals(&format!("selection.addons.{}", catalog.memory.id), 2)
+    .equals(&format!("selection.addons.{}", catalog.backups.id), 2)
     .equals("quote.monthly", 4_000 + 1_500 + 2 * 2_000)
-    .equals("quote.limits.memory_mb", 2048 + 2 * 1024)
+    .equals("quote.limits.backup_limit", 1 + 2)
     .has_count("quote.lines", 3)
     .equals("quote.lines.1.detail", "Forge")
-    .equals("quote.lines.2.monthly_formatted", "4.000");
+    .equals("quote.lines.2.detail", "× 2")
+    .equals("quote.lines.2.monthly_formatted", "4");
 
     Ok(())
 }
@@ -116,11 +119,14 @@ async fn the_quote_follows_the_selection_in_the_query_string(app: Application) -
 async fn an_invalid_selection_falls_back_to_the_defaults(app: Application) -> laravel::Result<()> {
     let catalog = catalog().await?;
 
-    app.get(format!("{}?addons[{}]=9", product_url(&catalog), catalog.memory.id))
+    app.get(format!("{}?addons[{}]=9", product_url(&catalog), catalog.backups.id))
         .await
         .assert_ok()
         .assert_inertia()
-        .equals("selection_error", "At most 4 of the Extra memory addon may be added.")
+        .equals(
+            "selection_error",
+            "At most 4 of the Extra backup slot addon may be added.",
+        )
         .equals("quote.monthly", 4_000);
 
     Ok(())
@@ -159,7 +165,7 @@ async fn the_category_grid_shows_the_lowest_price(app: Application) -> laravel::
         .assert_inertia()
         .equals("categories.0.products_count", 2)
         .equals("categories.0.price_from", 2_500)
-        .equals("categories.0.price_from_formatted", "2.500");
+        .equals("categories.0.price_from_formatted", "2.5");
 
     Ok(())
 }
@@ -212,6 +218,82 @@ async fn admins_may_preview_hidden_catalog_pages(app: Application) -> laravel::R
         .assert_ok()
         .assert_inertia()
         .equals("is_preview", true);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn products_offer_addons_on_their_own_terms(app: Application) -> laravel::Result<()> {
+    let catalog = catalog().await?;
+    let ports = create!(Addon::factory() {
+        name: "Extra port",
+        resource: AddonResource::Ports,
+        price_per_month: Credits::from_units(750),
+        max_quantity: 5u32,
+        sort_order: 1,
+    })
+    .await?;
+    catalog
+        .product
+        .addons()
+        .attach((
+            &ports,
+            joined!(AddonOffer {
+                display: AddonDisplay::Toggle,
+                price_per_month: Credits::from_units(500),
+            }),
+        ))
+        .await?;
+    catalog
+        .product
+        .addons()
+        .update_join_row(&catalog.backups, joined!(AddonOffer { max_quantity: 2u32 }))
+        .await?;
+
+    app.get(product_url(&catalog))
+        .await
+        .assert_inertia()
+        .has_count("product.addons", 2)
+        .equals("product.addons.0.display", "quantity")
+        .equals("product.addons.0.max_quantity", 2)
+        .equals("product.addons.1.display", "toggle")
+        .equals("product.addons.1.max_quantity", 1)
+        .equals("product.addons.1.price_per_month_formatted", "0.5");
+
+    app.get(format!("{}?addons[{}]=1", product_url(&catalog), ports.id))
+        .await
+        .assert_inertia()
+        .equals("quote.monthly", 4_000 + 500)
+        .equals("quote.limits.port_limit", 2)
+        .equals("quote.lines.2.detail", json!(null));
+
+    app.get(format!("{}?addons[{}]=3", product_url(&catalog), catalog.backups.id))
+        .await
+        .assert_inertia()
+        .equals(
+            "selection_error",
+            "At most 2 of the Extra backup slot addon may be added.",
+        );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_product_page_shows_the_category_art(app: Application) -> laravel::Result<()> {
+    let catalog = catalog().await?;
+    update!(Category::query().filter(Category::id.eq(catalog.category.id)) {
+        icon: "/images/games/minecraft-icon.webp",
+        image_path: "/images/games/minecraft.webp",
+    })
+    .await?;
+
+    app.get(product_url(&catalog))
+        .await
+        .assert_inertia()
+        .equals("category.icon", "/images/games/minecraft-icon.webp")
+        .equals("category.image_url", "/images/games/minecraft.webp")
+        .equals("product.category_icon", "/images/games/minecraft-icon.webp")
+        .missing("product.databases");
 
     Ok(())
 }

@@ -18,7 +18,7 @@ pub async fn show(auth: Auth<User>, category: Category) -> laravel::Result<Page>
         .get()
         .await?
         .iter()
-        .map(|product| ProductCard::new(product, &category.slug))
+        .map(|product| ProductCard::new(product, &category))
         .collect::<Vec<_>>();
 
     let mut meta = Head::new().title(&category.name);

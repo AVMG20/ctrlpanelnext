@@ -1,15 +1,15 @@
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
-use laravel::model::{create, update};
+use laravel::model::{JoinValues, create, joined, update};
 use laravel::numeric::Decimal;
 use laravel::prelude::*;
-use laravel::validation::{Rule, Rules, ValidatesRequest};
+use laravel::validation::{Rule, Rules, ValidatesRequest, invalid};
 use serde::Serialize;
 
 use crate::billing::Credits;
 use crate::models::{
-    Addon, AddonResource, AdminPolicy, Category, GameTemplate, Limits, OptionKind, Product, ProductOption,
-    ProductOptionValue, Server,
+    Addon, AddonDisplay, AddonOffer, AddonResource, AdminPolicy, Category, GameTemplate, Limits, OptionKind, Product,
+    ProductOption, ProductOptionValue, Server,
 };
 use crate::store::{self, html};
 
@@ -82,8 +82,20 @@ pub struct ProductForm {
     pub content_after: Option<String>,
     #[fill(skip)]
     #[serde(default)]
-    #[validate(bail, max_items(100), distinct, each(exists(Addon::id)))]
-    pub addon_ids: Vec<u64>,
+    #[validate(max_items(100))]
+    pub addons: Vec<AddonTermsForm>,
+}
+
+/// An addon the product offers, and how: a toggle, or a quantity up to the product's own cap.
+#[laravel::input]
+pub struct AddonTermsForm {
+    #[validate(required, exists(Addon::id), label = "addon")]
+    pub addon_id: u64,
+    pub display: AddonDisplay,
+    #[validate(min_value(1), max_value(1000), label = "maximum quantity")]
+    pub max_quantity: Option<u32>,
+    #[validate(decimal(0, 3), min_value(0), max_value(1_000_000_000), label = "monthly price")]
+    pub price_per_month: Option<Decimal>,
 }
 
 impl ValidatesRequest for ProductForm {
@@ -119,6 +131,33 @@ impl ProductForm {
             database_limit: self.database_limit,
         }
     }
+
+    /// The `addon_product` rows to sync. A toggle sells at most one unit, so it keeps no maximum.
+    fn addon_offers(&self) -> laravel::Result<Vec<(u64, JoinValues<AddonOffer>)>> {
+        let mut offers = Vec::with_capacity(self.addons.len());
+
+        for (index, terms) in self.addons.iter().enumerate() {
+            if offers.iter().any(|(id, _)| *id == terms.addon_id) {
+                invalid!(format!("addons.{index}.addon_id") => "This addon is already offered.");
+            }
+
+            let max_quantity = match terms.display {
+                AddonDisplay::Toggle => None,
+                AddonDisplay::Quantity => terms.max_quantity,
+            };
+
+            offers.push((
+                terms.addon_id,
+                joined!(AddonOffer {
+                    display: terms.display,
+                    max_quantity,
+                    price_per_month: terms.price_per_month.as_ref().map(store::credits),
+                }),
+            ));
+        }
+
+        Ok(offers)
+    }
 }
 
 pub async fn index() -> laravel::Result<Page> {
@@ -150,6 +189,7 @@ pub async fn create() -> laravel::Result<Page> {
 
 pub async fn store(Valid(form): Valid<ProductForm>) -> laravel::Result<Redirect> {
     let form = form.sanitized();
+    let offers = form.addon_offers()?;
 
     let product = create!(Product {
         limits: form.limits(),
@@ -158,7 +198,7 @@ pub async fn store(Valid(form): Valid<ProductForm>) -> laravel::Result<Redirect>
         ..&form
     })
     .await?;
-    product.addons().sync(&form.addon_ids).await?;
+    product.addons().sync(offers).await?;
 
     inertia::flash(
         "success",
@@ -182,6 +222,7 @@ pub async fn edit(product: Product) -> laravel::Result<Page> {
 
 pub async fn update(mut product: Product, Valid(form): Valid<ProductForm>) -> laravel::Result<Redirect> {
     let form = form.sanitized();
+    let offers = form.addon_offers()?;
 
     update!(product {
         limits: form.limits(),
@@ -190,7 +231,7 @@ pub async fn update(mut product: Product, Valid(form): Valid<ProductForm>) -> la
         ..&form
     })
     .await?;
-    product.addons().sync(&form.addon_ids).await?;
+    product.addons().sync(offers).await?;
 
     inertia::flash("success", format!("{} was saved.", product.name))?;
 
@@ -257,7 +298,7 @@ struct ProductDetails {
     product: Product,
     price_per_month_formatted: String,
     setup_fee_formatted: String,
-    addon_ids: Vec<u64>,
+    addons: Vec<AddonTerms>,
     options: Vec<OptionDetails>,
     servers_count: u64,
     store_url: String,
@@ -265,13 +306,18 @@ struct ProductDetails {
 
 impl ProductDetails {
     async fn load(product: Product) -> laravel::Result<Self> {
-        let addon_ids = product
+        let addons = product
             .addons()
-            .query()
+            .joined()
             .get()
             .await?
             .iter()
-            .map(|addon| addon.id)
+            .map(|addon| AddonTerms {
+                addon_id: addon.id,
+                display: addon.join.display,
+                max_quantity: addon.join.max_quantity,
+                price_per_month: addon.join.price_per_month.map(Credits::formatted),
+            })
             .collect();
         let options = product
             .options()
@@ -298,11 +344,20 @@ impl ProductDetails {
             price_per_month_formatted: product.price_per_month.formatted(),
             setup_fee_formatted: product.setup_fee.formatted(),
             product,
-            addon_ids,
+            addons,
             options,
             servers_count,
         })
     }
+}
+
+/// The terms an offered addon has on the product, with prices as the form edits them.
+#[derive(Serialize)]
+struct AddonTerms {
+    addon_id: u64,
+    display: AddonDisplay,
+    max_quantity: Option<u32>,
+    price_per_month: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -391,6 +446,8 @@ struct AddonChoice {
     resource: AddonResource,
     amount: u32,
     price_per_month_formatted: String,
+    max_quantity: u32,
+    default_display: AddonDisplay,
     is_active: bool,
 }
 
@@ -434,6 +491,8 @@ impl Choices {
             .map(|addon| AddonChoice {
                 id: addon.id,
                 price_per_month_formatted: addon.price_per_month.formatted(),
+                max_quantity: addon.max_quantity,
+                default_display: addon.default_display(),
                 resource: addon.resource,
                 amount: addon.amount,
                 is_active: addon.is_active,

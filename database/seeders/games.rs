@@ -1,8 +1,8 @@
 //! The demo store's catalog: popular games on well-maintained community images, three tiers each.
 //! Prices are in thousandths of a credit per month (`4_000` is 4 credits).
 
-use super::catalog::{AddonSeed, CategorySeed, Game, OptionSeed, Template, Tier, ValueSeed, Variable};
-use crate::models::{AddonResource, OptionKind, PortProtocol};
+use super::catalog::{AddonSeed, CategorySeed, Game, OfferSeed, OptionSeed, Template, Tier, ValueSeed, Variable};
+use crate::models::{AddonDisplay, AddonResource, OptionKind, PortProtocol};
 
 pub const ADDONS: &[AddonSeed] = &[
     AddonSeed {
@@ -12,66 +12,31 @@ pub const ADDONS: &[AddonSeed] = &[
         resource: AddonResource::Backups,
         amount: 1,
         price: 500,
-        max_quantity: 10,
+        max_quantity: 3,
     },
     AddonSeed {
         slug: "extra-port",
         name: "Extra port",
-        description: "An additional port for plugins such as voice chat, maps, or query.",
+        description: "An additional port for plugins such as voice chat, web maps, or query.",
         resource: AddonResource::Ports,
         amount: 1,
         price: 750,
-        max_quantity: 5,
-    },
-    AddonSeed {
-        slug: "extra-memory-1gb",
-        name: "+1 GB RAM",
-        description: "More memory for bigger worlds, more players, and heavier mods.",
-        resource: AddonResource::MemoryMb,
-        amount: 1024,
-        price: 2_000,
-        max_quantity: 8,
-    },
-    AddonSeed {
-        slug: "extra-disk-10gb",
-        name: "+10 GB disk",
-        description: "More room for worlds, mods, and logs.",
-        resource: AddonResource::DiskMb,
-        amount: 10_240,
-        price: 1_000,
-        max_quantity: 10,
+        max_quantity: 3,
     },
 ];
 
-const ALL_ADDONS: &[&str] = &["extra-backup-slot", "extra-port", "extra-memory-1gb", "extra-disk-10gb"];
-const NO_EXTRA_PORTS: &[&str] = &["extra-backup-slot", "extra-memory-1gb", "extra-disk-10gb"];
+const BACKUP_SLOTS: OfferSeed = OfferSeed {
+    slug: "extra-backup-slot",
+    display: AddonDisplay::Quantity,
+    max_quantity: None,
+};
 
-const DIFFICULTIES: &[ValueSeed] = &[
-    ValueSeed {
-        label: "Peaceful",
-        value: "peaceful",
-        price: 0,
-        is_default: false,
-    },
-    ValueSeed {
-        label: "Easy",
-        value: "easy",
-        price: 0,
-        is_default: false,
-    },
-    ValueSeed {
-        label: "Normal",
-        value: "normal",
-        price: 0,
-        is_default: true,
-    },
-    ValueSeed {
-        label: "Hard",
-        value: "hard",
-        price: 0,
-        is_default: false,
-    },
-];
+/// Only Minecraft: Java Edition plugins (voice chat, Dynmap, query) listen on ports of their own.
+const EXTRA_PORTS: OfferSeed = OfferSeed {
+    slug: "extra-port",
+    display: AddonDisplay::Quantity,
+    max_quantity: None,
+};
 
 pub const GAMES: &[Game] = &[MINECRAFT_JAVA, MINECRAFT_BEDROCK, VALHEIM, TERRARIA, PALWORLD];
 
@@ -177,7 +142,6 @@ const MINECRAFT_JAVA: Game = Game {
         name: "Minecraft: Java Edition",
         slug: "minecraft",
         description: "Lag-free Java servers for survival worlds, plugin networks, and modpacks.",
-        icon: "pickaxe",
         content_before: "<h2>Your world, always online</h2>\
             <p>Every plan runs on dedicated CPU time with NVMe storage and starts in under a minute. \
             Pick Paper for plugins, Fabric or Forge for mods, or plain vanilla, and switch any time.</p>\
@@ -187,7 +151,7 @@ const MINECRAFT_JAVA: Game = Game {
         content_after: "<h3>Not sure which plan to pick?</h3>\
             <p>Vanilla and light plugin servers for a few friends run well on <strong>Dirt</strong>. \
             Communities of 10 to 30 players or small modpacks fit <strong>Stone</strong>, and large modpacks \
-            or busy networks want <strong>Diamond</strong>. You can add memory later without losing your world.</p>\
+            or busy networks want <strong>Diamond</strong>.</p>\
             <p>By ordering a Minecraft server you agree to the <a href=\"https://aka.ms/MinecraftEULA\">Minecraft EULA</a>.</p>",
     },
     tiers: &[
@@ -332,15 +296,8 @@ const MINECRAFT_JAVA: Game = Game {
                 },
             ],
         },
-        OptionSeed {
-            name: "Difficulty",
-            description: "The world's starting difficulty.",
-            env_key: "DIFFICULTY",
-            kind: OptionKind::Select,
-            values: DIFFICULTIES,
-        },
     ],
-    addons: ALL_ADDONS,
+    addons: &[BACKUP_SLOTS, EXTRA_PORTS],
 };
 
 const MINECRAFT_BEDROCK: Game = Game {
@@ -422,7 +379,6 @@ const MINECRAFT_BEDROCK: Game = Game {
         name: "Minecraft: Bedrock Edition",
         slug: "minecraft-bedrock",
         description: "Crossplay servers for Xbox, PlayStation, Switch, mobile, and Windows.",
-        icon: "gamepad-2",
         content_before: "<h2>Play together on any device</h2>\
             <p>Bedrock servers let friends join from consoles, phones, tablets, and Windows. \
             They're light on memory, so even the smallest plan handles a full group of friends.</p>",
@@ -471,42 +427,27 @@ const MINECRAFT_BEDROCK: Game = Game {
             featured: false,
         },
     ],
-    options: &[
-        OptionSeed {
-            name: "Game mode",
-            description: "The default game mode for new players.",
-            env_key: "GAMEMODE",
-            kind: OptionKind::Radio,
-            values: &[
-                ValueSeed {
-                    label: "Survival",
-                    value: "survival",
-                    price: 0,
-                    is_default: true,
-                },
-                ValueSeed {
-                    label: "Creative",
-                    value: "creative",
-                    price: 0,
-                    is_default: false,
-                },
-                ValueSeed {
-                    label: "Adventure",
-                    value: "adventure",
-                    price: 0,
-                    is_default: false,
-                },
-            ],
-        },
-        OptionSeed {
-            name: "Difficulty",
-            description: "The world's starting difficulty.",
-            env_key: "DIFFICULTY",
-            kind: OptionKind::Select,
-            values: DIFFICULTIES,
-        },
-    ],
-    addons: ALL_ADDONS,
+    options: &[OptionSeed {
+        name: "Bedrock version",
+        description: "Preview servers only accept players on the preview version of the game.",
+        env_key: "VERSION",
+        kind: OptionKind::Radio,
+        values: &[
+            ValueSeed {
+                label: "Latest release",
+                value: "LATEST",
+                price: 0,
+                is_default: true,
+            },
+            ValueSeed {
+                label: "Preview",
+                value: "PREVIEW",
+                price: 0,
+                is_default: false,
+            },
+        ],
+    }],
+    addons: &[BACKUP_SLOTS],
 };
 
 const VALHEIM: Game = Game {
@@ -588,11 +529,10 @@ const VALHEIM: Game = Game {
         name: "Valheim",
         slug: "valheim",
         description: "Always-on Viking worlds for you and your clan.",
-        icon: "axe",
         content_before: "<h2>Raid together, even when the host is offline</h2>\
             <p>Keep your world running around the clock so your clan can play whenever they like. \
             Every plan includes the two UDP ports Valheim needs.</p>",
-        content_after: "<p>Want mods? Choose <strong>BepInEx</strong> when you order, then drop plugins into the \
+        content_after: "<p>Want mods? Turn on <strong>BepInEx mod support</strong> when you order, then drop plugins into the \
             <code>bepinex/plugins</code> folder from the Files tab.</p>",
     },
     tiers: &[
@@ -636,67 +576,27 @@ const VALHEIM: Game = Game {
             featured: false,
         },
     ],
-    options: &[
-        OptionSeed {
-            name: "Mod framework",
-            description: "BepInEx lets you install community mods.",
-            env_key: "BEPINEX",
-            kind: OptionKind::Radio,
-            values: &[
-                ValueSeed {
-                    label: "Vanilla",
-                    value: "false",
-                    price: 0,
-                    is_default: true,
-                },
-                ValueSeed {
-                    label: "BepInEx",
-                    value: "true",
-                    price: 500,
-                    is_default: false,
-                },
-            ],
-        },
-        OptionSeed {
-            name: "World preset",
-            description: "Valheim's built-in world modifier presets.",
-            env_key: "SERVER_ARGS",
-            kind: OptionKind::Select,
-            values: &[
-                ValueSeed {
-                    label: "Casual",
-                    value: "-preset casual",
-                    price: 0,
-                    is_default: false,
-                },
-                ValueSeed {
-                    label: "Easy",
-                    value: "-preset easy",
-                    price: 0,
-                    is_default: false,
-                },
-                ValueSeed {
-                    label: "Normal",
-                    value: "-preset normal",
-                    price: 0,
-                    is_default: true,
-                },
-                ValueSeed {
-                    label: "Hard",
-                    value: "-preset hard",
-                    price: 0,
-                    is_default: false,
-                },
-                ValueSeed {
-                    label: "Hardcore",
-                    value: "-preset hardcore",
-                    price: 0,
-                    is_default: false,
-                },
-            ],
-        },
-    ],
-    addons: NO_EXTRA_PORTS,
+    options: &[OptionSeed {
+        name: "BepInEx mod support",
+        description: "Installs the BepInEx framework so you can add community mods.",
+        env_key: "BEPINEX",
+        kind: OptionKind::Toggle,
+        values: &[
+            ValueSeed {
+                label: "Vanilla",
+                value: "false",
+                price: 0,
+                is_default: true,
+            },
+            ValueSeed {
+                label: "BepInEx",
+                value: "true",
+                price: 500,
+                is_default: false,
+            },
+        ],
+    }],
+    addons: &[BACKUP_SLOTS],
 };
 
 const TERRARIA: Game = Game {
@@ -784,12 +684,11 @@ const TERRARIA: Game = Game {
         name: "Terraria",
         slug: "terraria",
         description: "Dig, build, and fight bosses with friends, vanilla or modded.",
-        icon: "trees",
         content_before: "<h2>Your own Terraria world, modded or not</h2>\
             <p>Every server runs tModLoader, so you can play vanilla today and add Calamity or Thorium tomorrow \
             by listing their Steam Workshop IDs.</p>",
         content_after: "<p>Large worlds and big mod packs need more memory. Start with <strong>Wizard</strong> for \
-            popular modpacks, or add RAM to any plan later.</p>",
+            popular modpacks like Calamity.</p>",
     },
     tiers: &[
         Tier {
@@ -832,67 +731,33 @@ const TERRARIA: Game = Game {
             featured: false,
         },
     ],
-    options: &[
-        OptionSeed {
-            name: "World size",
-            description: "Large worlds take longer to generate and use more memory.",
-            env_key: "TMOD_WORLDSIZE",
-            kind: OptionKind::Radio,
-            values: &[
-                ValueSeed {
-                    label: "Small",
-                    value: "Small",
-                    price: 0,
-                    is_default: false,
-                },
-                ValueSeed {
-                    label: "Medium",
-                    value: "Medium",
-                    price: 0,
-                    is_default: true,
-                },
-                ValueSeed {
-                    label: "Large",
-                    value: "Large",
-                    price: 0,
-                    is_default: false,
-                },
-            ],
-        },
-        OptionSeed {
-            name: "Difficulty",
-            description: "Chosen when the world is created.",
-            env_key: "TMOD_DIFFICULTY",
-            kind: OptionKind::Select,
-            values: &[
-                ValueSeed {
-                    label: "Classic",
-                    value: "0",
-                    price: 0,
-                    is_default: true,
-                },
-                ValueSeed {
-                    label: "Expert",
-                    value: "1",
-                    price: 0,
-                    is_default: false,
-                },
-                ValueSeed {
-                    label: "Master",
-                    value: "2",
-                    price: 0,
-                    is_default: false,
-                },
-                ValueSeed {
-                    label: "Journey",
-                    value: "3",
-                    price: 0,
-                    is_default: false,
-                },
-            ],
-        },
-    ],
-    addons: ALL_ADDONS,
+    options: &[OptionSeed {
+        name: "World size",
+        description: "Large worlds take longer to generate and use more memory.",
+        env_key: "TMOD_WORLDSIZE",
+        kind: OptionKind::Radio,
+        values: &[
+            ValueSeed {
+                label: "Small",
+                value: "Small",
+                price: 0,
+                is_default: false,
+            },
+            ValueSeed {
+                label: "Medium",
+                value: "Medium",
+                price: 0,
+                is_default: true,
+            },
+            ValueSeed {
+                label: "Large",
+                value: "Large",
+                price: 0,
+                is_default: false,
+            },
+        ],
+    }],
+    addons: &[BACKUP_SLOTS],
 };
 
 const PALWORLD: Game = Game {
@@ -998,12 +863,10 @@ const PALWORLD: Game = Game {
         name: "Palworld",
         slug: "palworld",
         description: "Catch, build, and survive together on a world that never sleeps.",
-        icon: "paw-print",
         content_before: "<h2>Built for Palworld's appetite</h2>\
             <p>Palworld is demanding, so every plan starts at 8 GB of memory with multithreading enabled \
             and fast storage for its frequent world saves.</p>",
-        content_after: "<p>Planning a full 32-player server? Pick <strong>Jetragon</strong>, or add memory to \
-            <strong>Cattiva</strong> as your base grows.</p>",
+        content_after: "<p>Planning a full 32-player server? Pick <strong>Jetragon</strong>.</p>",
     },
     tiers: &[
         Tier {
@@ -1046,31 +909,6 @@ const PALWORLD: Game = Game {
             featured: false,
         },
     ],
-    options: &[OptionSeed {
-        name: "Max players",
-        description: "More players need more memory as the world grows.",
-        env_key: "PLAYERS",
-        kind: OptionKind::Select,
-        values: &[
-            ValueSeed {
-                label: "8 players",
-                value: "8",
-                price: 0,
-                is_default: false,
-            },
-            ValueSeed {
-                label: "16 players",
-                value: "16",
-                price: 0,
-                is_default: true,
-            },
-            ValueSeed {
-                label: "32 players",
-                value: "32",
-                price: 0,
-                is_default: false,
-            },
-        ],
-    }],
-    addons: NO_EXTRA_PORTS,
+    options: &[],
+    addons: &[BACKUP_SLOTS],
 };

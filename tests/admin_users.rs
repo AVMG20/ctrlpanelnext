@@ -23,7 +23,7 @@ async fn admins_search_users_with_their_balance_and_server_count(app: Applicatio
         .has_count("users.data", 1)
         .equals("users.data.0.email", "alice@example.com")
         .equals("users.data.0.servers_count", 1)
-        .equals("users.data.0.balance_formatted", "0.000");
+        .equals("users.data.0.balance_formatted", "0");
 
     Ok(())
 }
@@ -42,7 +42,7 @@ async fn admins_see_a_users_servers_and_ledger(app: Application) -> laravel::Res
         .assert_inertia()
         .component("Admin/Users/Show")
         .equals("user.id", user.id)
-        .equals("user.balance_formatted", "5.000")
+        .equals("user.balance_formatted", "5")
         .equals("servers.0.name", "Skyblock")
         .equals("transactions.data.0.description", "Welcome bonus");
 

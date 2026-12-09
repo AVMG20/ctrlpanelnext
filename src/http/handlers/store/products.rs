@@ -6,7 +6,9 @@ use serde::Serialize;
 
 use crate::billing::Credits;
 use crate::http::handlers::store::{self, ProductCard};
-use crate::models::{Addon, AddonResource, Category, OptionKind, Product, ProductOption, Setting, User};
+use crate::models::{
+    AddonDisplay, AddonResource, Category, OfferedAddon, OptionKind, Product, ProductOption, Setting, User,
+};
 use crate::settings::StoreContent;
 use crate::store::{Offer, QuoteSummary, Selection};
 
@@ -43,7 +45,7 @@ pub async fn show(
         "Store/Product",
         props! {
             product => ProductPage::new(&offer),
-            category => CategoryCrumb { name: category.name, slug: category.slug },
+            category => CategoryCrumb::new(category).await?,
             categories => store::navigation().await?,
             store_content => Setting::get::<StoreContent>().await?,
             selection,
@@ -54,10 +56,24 @@ pub async fn show(
     ))
 }
 
+/// The product's category, for the breadcrumb and the header's banner.
 #[derive(Serialize)]
 struct CategoryCrumb {
     name: String,
     slug: String,
+    icon: Option<String>,
+    image_url: Option<String>,
+}
+
+impl CategoryCrumb {
+    async fn new(category: Category) -> laravel::Result<Self> {
+        Ok(Self {
+            image_url: store::public_url(category.image_path.as_deref()).await?,
+            name: category.name,
+            slug: category.slug,
+            icon: category.icon,
+        })
+    }
 }
 
 #[derive(Serialize)]
@@ -69,7 +85,6 @@ struct ProductPage {
     setup_fee: Credits,
     setup_fee_formatted: String,
     swap_mb: u32,
-    databases: Option<u32>,
     options: Vec<OptionPage>,
     addons: Vec<AddonPage>,
 }
@@ -79,13 +94,12 @@ impl ProductPage {
         let product = &offer.product;
 
         Self {
-            card: ProductCard::new(product, &offer.category.slug),
+            card: ProductCard::new(product, &offer.category),
             content_before: product.content_before.clone(),
             content_after: product.content_after.clone(),
             setup_fee: product.setup_fee,
             setup_fee_formatted: product.setup_fee.formatted(),
             swap_mb: product.limits.swap_mb,
-            databases: product.limits.database_limit,
             options: offer.options.iter().map(OptionPage::from).collect(),
             addons: offer.addons.iter().map(AddonPage::from).collect(),
         }
@@ -142,22 +156,26 @@ struct AddonPage {
     description: Option<String>,
     resource: AddonResource,
     amount: u32,
+    display: AddonDisplay,
     price_per_month: Credits,
     price_per_month_formatted: String,
     max_quantity: u32,
 }
 
-impl From<&Addon> for AddonPage {
-    fn from(addon: &Addon) -> Self {
+impl From<&OfferedAddon> for AddonPage {
+    fn from(addon: &OfferedAddon) -> Self {
+        let price_per_month = addon.join.price_of(addon);
+
         Self {
             id: addon.id,
             name: addon.name.clone(),
             description: addon.description.clone(),
             resource: addon.resource,
             amount: addon.amount,
-            price_per_month: addon.price_per_month,
-            price_per_month_formatted: addon.price_per_month.formatted(),
-            max_quantity: addon.max_quantity,
+            display: addon.join.display,
+            price_per_month,
+            price_per_month_formatted: price_per_month.formatted(),
+            max_quantity: addon.join.max_quantity_of(addon),
         }
     }
 }

@@ -77,3 +77,8 @@ export const categoryIcons: Record<string, Component> = {
 export function categoryIcon(name: string | null | undefined): Component {
     return (name && categoryIcons[name]) || Gamepad2;
 }
+
+/** Whether a category's icon is a bundled image path, such as `/images/games/minecraft-icon.webp`, not a Lucide name. */
+export function isIconImage(icon: string | null | undefined): icon is string {
+    return icon?.startsWith('/') ?? false;
+}

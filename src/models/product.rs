@@ -3,7 +3,7 @@ use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, creat
 use laravel::time::Timestamp;
 
 use crate::billing::Credits;
-use crate::models::{Addon, Category, GameTemplate, Limits, ProductOption};
+use crate::models::{Addon, AddonOffer, Category, GameTemplate, Limits, ProductOption};
 
 #[model]
 pub struct Product {
@@ -42,7 +42,7 @@ pub struct Product {
     #[has_many]
     pub options: HasMany<ProductOption>,
     #[belongs_to_many]
-    pub addons: BelongsToMany<Addon>,
+    pub addons: BelongsToMany<Addon, AddonOffer>,
 }
 
 impl Product {

@@ -12,7 +12,7 @@ mod server;
 mod setting;
 mod user;
 
-pub use addon::{Addon, AddonFactory, AddonResource};
+pub use addon::{Addon, AddonDisplay, AddonFactory, AddonOffer, AddonResource, OfferedAddon};
 pub use allocation::{Allocation, AllocationFactory};
 pub use backup::{Backup, BackupFactory, BackupStatus};
 pub use category::{Category, CategoryFactory};

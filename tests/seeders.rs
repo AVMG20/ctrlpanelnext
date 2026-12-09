@@ -1,6 +1,7 @@
 use app::billing::{Credits, ledger};
-use app::models::{Addon, Allocation, Category, GameTemplate, Product, ProductOption, User};
+use app::models::{Addon, Allocation, Category, GameTemplate, Product, ProductOption, ProductOptionValue, User};
 use app::seeders;
+use laravel::model::create;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
@@ -21,14 +22,14 @@ async fn the_demo_seed_builds_a_complete_store(app: Application) -> laravel::Res
     assert_eq!(GameTemplate::query().count().await?, 5);
     assert_eq!(Category::query().count().await?, 5);
     assert_eq!(Product::query().count().await?, 15);
-    assert_eq!(Addon::query().count().await?, 4);
+    assert_eq!(Addon::query().count().await?, 2);
     assert_eq!(Allocation::query().count().await?, 101);
 
     let stone = Product::first_where(Product::slug.eq("minecraft-stone"))
         .await?
         .expect("stone");
-    assert_eq!(stone.addons().count().await?, 4);
-    assert_eq!(stone.options().count().await?, 3);
+    assert_eq!(stone.addons().count().await?, 2);
+    assert_eq!(stone.options().count().await?, 2);
     let software = stone
         .options()
         .filter(ProductOption::env_key.eq("TYPE"))
@@ -46,8 +47,37 @@ async fn the_demo_seed_builds_a_complete_store(app: Application) -> laravel::Res
         .await
         .assert_ok()
         .assert_inertia()
-        .has_count("product.options", 3)
-        .has_count("product.addons", 4);
+        .has_count("product.options", 2)
+        .has_count("product.addons", 2);
+
+    let jarl = Product::first_where(Product::slug.eq("valheim-jarl"))
+        .await?
+        .expect("jarl");
+    assert_eq!(jarl.addons().count().await?, 1);
+    app.get("/store/valheim/valheim-jarl")
+        .await
+        .assert_inertia()
+        .equals("product.options.0.type", "toggle")
+        .has_count("product.options.0.values", 2)
+        .equals("category.image_url", "/images/games/valheim.webp")
+        .equals("category.icon", "/images/games/valheim-icon.webp");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn seeding_prunes_obsolete_demo_options(app: Application) -> laravel::Result<()> {
+    let stone = create!(Product::factory() { slug: "minecraft-stone" }).await?;
+    let difficulty = create!(ProductOption::factory() { product: &stone, env_key: "DIFFICULTY" }).await?;
+    let software = create!(ProductOption::factory() { product: &stone, env_key: "TYPE" }).await?;
+    let stale = create!(ProductOptionValue::factory() { product_option: &software, value: "BUKKIT" }).await?;
+
+    app.seed(seeders::catalog).await;
+
+    app.assert_model_missing(&difficulty).await;
+    app.assert_model_missing(&stale).await;
+    assert_eq!(stone.options().count().await?, 2);
+    assert_eq!(software.values().count().await?, 6);
 
     Ok(())
 }

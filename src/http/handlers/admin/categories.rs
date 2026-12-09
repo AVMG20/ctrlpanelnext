@@ -23,7 +23,10 @@ pub struct CategoryForm {
     pub slug: String,
     #[validate(max_length(1000))]
     pub description: Option<String>,
-    #[validate(max_length(64), regex(r"\A[a-z0-9-]+\z"))]
+    #[validate(
+        max_length(255),
+        regex(r"\A(?:[a-z0-9-]+|/images/[A-Za-z0-9_/-]+\.(?:webp|png|svg))\z")
+    )]
     pub icon: Option<String>,
     #[serde(default)]
     pub is_visible: bool,

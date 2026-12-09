@@ -4,7 +4,7 @@ use laravel::numeric::Decimal;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
-use crate::models::{AdminPolicy, ProductOption, ProductOptionValue};
+use crate::models::{AdminPolicy, OptionKind, ProductOption, ProductOptionValue};
 use crate::store;
 
 #[laravel::input(fills = ProductOptionValue)]
@@ -32,6 +32,7 @@ pub struct ValueForm {
 
 pub async fn store(product_option: ProductOption, Valid(form): Valid<ValueForm>) -> laravel::Result<Redirect> {
     check_unique(&product_option, None, &form.value).await?;
+    check_room(&product_option).await?;
 
     let value = create!(ProductOptionValue {
         product_option: &product_option,
@@ -88,6 +89,15 @@ async fn check_unique(option: &ProductOption, value_id: Option<u64>, value: &str
 
     if taken {
         invalid!(value => "Another choice of this option already has this value.");
+    }
+
+    Ok(())
+}
+
+/// A toggle has exactly two values: its first is "off" and its second "on".
+async fn check_room(option: &ProductOption) -> laravel::Result<()> {
+    if option.kind == OptionKind::Toggle && option.values().count().await? >= 2 {
+        invalid!(value => "A toggle already has its off and on values. Edit one of them instead.");
     }
 
     Ok(())

@@ -9,8 +9,9 @@ pub struct Category {
     pub name: String,
     pub slug: String,
     pub description: Option<String>,
-    /// A Lucide icon name or an image path.
+    /// A Lucide icon name, or the path of a small square image bundled in `public/`.
     pub icon: Option<String>,
+    /// A 16:9 banner: an upload on the `public` disk, or a path bundled in `public/`.
     pub image_path: Option<String>,
     #[default]
     pub sort_order: i32,

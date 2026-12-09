@@ -8,6 +8,7 @@ import EmptyState from '@/components/EmptyState.vue';
 import ProductCard from '@/components/ProductCard.vue';
 import { Button } from '@/components/ui/button';
 import StoreLayout from '@/layouts/StoreLayout.vue';
+import { cn } from '@/lib/utils';
 import type { CategorySummary, ProductCard as ProductCardData } from '@/types';
 
 defineOptions({ layout: StoreLayout });
@@ -80,7 +81,7 @@ const highlights = [
             </div>
         </div>
         <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <ProductCard v-for="product in featured" :key="product.id" :product="product" />
+            <ProductCard v-for="product in featured" :key="product.id" :product="product" show-game />
         </div>
     </section>
 
@@ -93,30 +94,55 @@ const highlights = [
                     v-for="category in categories"
                     :key="category.id"
                     :href="`/store/${category.slug}`"
-                    class="group relative flex flex-col gap-4 overflow-hidden rounded-xl border bg-card p-5 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5"
+                    class="group relative flex flex-col overflow-hidden rounded-xl border bg-card transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5"
                 >
-                    <div class="flex items-center gap-4">
-                        <CategoryIcon :icon="category.icon" :image-url="category.image_url" class="size-14" />
-                        <div class="min-w-0 flex-1">
-                            <p class="text-lg font-semibold">{{ category.name }}</p>
-                            <p class="text-sm text-muted-foreground">
+                    <div
+                        :class="
+                            cn('relative flex items-center gap-4 p-5', category.image_url && 'aspect-video items-end')
+                        "
+                    >
+                        <template v-if="category.image_url">
+                            <img :src="category.image_url" alt="" class="absolute inset-0 size-full object-cover" />
+                            <div class="absolute inset-0 bg-linear-to-t from-black/85 via-black/35 to-transparent" />
+                        </template>
+                        <CategoryIcon :icon="category.icon" class="relative size-12 shrink-0 shadow-lg" />
+                        <div class="relative min-w-0 flex-1">
+                            <p :class="cn('text-lg font-semibold', category.image_url && 'text-white')">
+                                {{ category.name }}
+                            </p>
+                            <p :class="cn('text-sm', category.image_url ? 'text-white/75' : 'text-muted-foreground')">
                                 {{ category.products_count }} {{ category.products_count === 1 ? 'plan' : 'plans' }}
                             </p>
                         </div>
                         <ArrowRight
-                            class="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                            :class="
+                                cn(
+                                    'relative size-5 transition-transform group-hover:translate-x-0.5',
+                                    category.image_url
+                                        ? 'text-white/75 group-hover:text-white'
+                                        : 'text-muted-foreground group-hover:text-primary',
+                                )
+                            "
                         />
                     </div>
-                    <p v-if="category.description" class="line-clamp-2 text-sm text-muted-foreground">
-                        {{ category.description }}
-                    </p>
-                    <p v-if="category.price_from_formatted" class="mt-auto border-t pt-3 text-sm text-muted-foreground">
-                        From
-                        <span class="font-heading text-base font-semibold text-foreground tabular-nums">{{
-                            category.price_from_formatted
-                        }}</span>
-                        credits / month
-                    </p>
+                    <div
+                        v-if="category.description || category.price_from_formatted"
+                        :class="cn('flex flex-1 flex-col gap-4 px-5 pb-5', category.image_url && 'pt-4')"
+                    >
+                        <p v-if="category.description" class="line-clamp-2 text-sm text-muted-foreground">
+                            {{ category.description }}
+                        </p>
+                        <p
+                            v-if="category.price_from_formatted"
+                            class="mt-auto border-t pt-3 text-sm text-muted-foreground"
+                        >
+                            From
+                            <span class="font-heading text-base font-semibold text-foreground tabular-nums">{{
+                                category.price_from_formatted
+                            }}</span>
+                            credits / month
+                        </p>
+                    </div>
                 </Link>
             </div>
         </template>

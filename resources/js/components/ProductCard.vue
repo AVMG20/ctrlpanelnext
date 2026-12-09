@@ -3,12 +3,14 @@ import { Link } from '@inertiajs/vue3';
 import { Archive, ArrowRight, Cpu, HardDrive, MemoryStick, Network } from '@lucide/vue';
 import { computed } from 'vue';
 
+import CategoryIcon from '@/components/CategoryIcon.vue';
 import { Badge } from '@/components/ui/badge';
 import { formatCpu, formatMemory } from '@/lib/credits';
 import { cn } from '@/lib/utils';
 import type { ProductCard } from '@/types';
 
-const props = defineProps<{ product: ProductCard }>();
+/** `showGame` names the product's game, for lists that mix games. */
+const props = defineProps<{ product: ProductCard; showGame?: boolean }>();
 
 const href = computed(() => `/store/${props.product.category_slug}/${props.product.slug}`);
 
@@ -32,6 +34,10 @@ const specs = computed(() => [
             )
         "
     >
+        <p v-if="showGame" class="mb-3 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            <CategoryIcon :icon="product.category_icon" class="size-6 rounded-md" />
+            {{ product.category_name }}
+        </p>
         <div class="flex items-start justify-between gap-3">
             <h3 class="text-lg font-semibold">
                 <Link :href="href" class="outline-none after:absolute after:inset-0 after:rounded-xl">

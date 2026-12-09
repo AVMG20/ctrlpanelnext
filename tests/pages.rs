@@ -124,7 +124,7 @@ async fn shared_props_describe_the_user_without_secrets(app: Application) -> lar
         .equals("auth.user.id", user.id)
         .equals("auth.user.is_admin", false)
         .equals("auth.user.balance", 0)
-        .equals("auth.user.balance_formatted", "0.000")
+        .equals("auth.user.balance_formatted", "0")
         .missing("auth.user.password")
         .missing("auth.user.remember_token")
         .equals("notifications.unread_count", 0)

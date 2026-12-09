@@ -12,6 +12,7 @@ use crate::billing::Credits;
 use crate::billing::pricing::prorated_cost;
 use crate::models::{AdminPolicy, Category, Product, Setting, User};
 use crate::settings::{Branding, StoreContent};
+use crate::store::images;
 
 pub async fn index() -> laravel::Result<Page> {
     let categories = Category::query()
@@ -41,7 +42,7 @@ pub async fn index() -> laravel::Result<Page> {
         .get()
         .await?
         .iter()
-        .map(|product| ProductCard::new(product, &product.category.slug))
+        .map(|product| ProductCard::new(product, &product.category))
         .collect::<Vec<_>>();
 
     head::merge(Head::new().exact_title(Setting::get::<Branding>().await?.store_name));
@@ -79,9 +80,11 @@ pub async fn is_previewer(auth: &Auth<User>) -> laravel::Result<bool> {
     auth.can(AdminPolicy::access, ()).await
 }
 
-/// The URL of a file on the `public` disk, where branding and catalog images live.
+/// The URL of a branding or catalog image: an upload on the `public` disk, or art bundled in
+/// `public/` (a path starting with `/`), which is served as-is.
 pub async fn public_url(path: Option<&str>) -> laravel::Result<Option<String>> {
     match path {
+        Some(path) if images::is_bundled(path) => Ok(Some(path.to_owned())),
         Some(path) => Ok(Some(storage::disk("public")?.url(path).await?)),
         None => Ok(None),
     }
@@ -144,10 +147,12 @@ pub struct ProductCard {
     pub backups: u32,
     pub in_stock: bool,
     pub category_slug: String,
+    pub category_name: String,
+    pub category_icon: Option<String>,
 }
 
 impl ProductCard {
-    pub fn new(product: &Product, category_slug: &str) -> Self {
+    pub fn new(product: &Product, category: &Category) -> Self {
         Self {
             id: product.id,
             name: product.name.clone(),
@@ -163,7 +168,9 @@ impl ProductCard {
             ports: product.limits.port_limit,
             backups: product.limits.backup_limit,
             in_stock: product.is_in_stock(),
-            category_slug: category_slug.to_owned(),
+            category_slug: category.slug.clone(),
+            category_name: category.name.clone(),
+            category_icon: category.icon.clone(),
         }
     }
 }

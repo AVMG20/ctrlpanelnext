@@ -14,7 +14,7 @@ pub async fn show(product: Product) -> laravel::Result<Page> {
     Ok(inertia::render(
         "Checkout/Show",
         props! {
-            product => ProductCard::new(&product, &category.slug),
+            product => ProductCard::new(&product, &category),
         },
     ))
 }

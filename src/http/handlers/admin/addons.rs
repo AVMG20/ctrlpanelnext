@@ -1,12 +1,12 @@
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
-use laravel::model::{create, update};
+use laravel::model::{create, joined, update};
 use laravel::numeric::Decimal;
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, ValidatesRequest};
 use serde::Serialize;
 
-use crate::models::{Addon, AddonResource, AdminPolicy, Product};
+use crate::models::{Addon, AddonOffer, AddonResource, AdminPolicy, Product};
 use crate::store;
 
 #[laravel::input(fills = Addon)]
@@ -91,7 +91,7 @@ pub async fn store(Valid(form): Valid<AddonForm>) -> laravel::Result<Redirect> {
         ..&form
     })
     .await?;
-    addon.products().sync(&form.product_ids).await?;
+    offer_on(&addon, &form.product_ids).await?;
 
     inertia::flash("success", format!("{} was created.", addon.name))?;
 
@@ -129,7 +129,7 @@ pub async fn update(mut addon: Addon, Valid(form): Valid<AddonForm>) -> laravel:
         ..&form
     })
     .await?;
-    addon.products().sync(&form.product_ids).await?;
+    offer_on(&addon, &form.product_ids).await?;
 
     inertia::flash("success", format!("{} was saved.", addon.name))?;
 
@@ -145,6 +145,26 @@ pub async fn destroy(addon: Addon) -> laravel::Result<Redirect> {
     inertia::flash("success", format!("{name} was deleted."))?;
 
     Ok(redirect!(index))
+}
+
+/// Offers the addon on exactly these products. Products that already offer it keep their own
+/// terms, and newly added ones show it the addon's default way.
+async fn offer_on(addon: &Addon, product_ids: &[u64]) -> laravel::Result<()> {
+    let changes = addon.products().sync(product_ids).await?;
+
+    for product_id in changes.attached {
+        addon
+            .products()
+            .update_join_row(
+                product_id,
+                joined!(AddonOffer {
+                    display: addon.default_display()
+                }),
+            )
+            .await?;
+    }
+
+    Ok(())
 }
 
 async fn product_choices() -> laravel::Result<Vec<ProductChoice>> {
