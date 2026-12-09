@@ -1,3 +1,4 @@
+use laravel::auth::{Access, policy};
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
@@ -37,6 +38,20 @@ pub struct Notification {
 impl Notification {
     pub fn is_unread() -> laravel::db::Condition {
         Notification::read_at.is_null()
+    }
+}
+
+/// Notifications belong to one user; anyone else gets a `404`.
+pub struct NotificationPolicy;
+
+#[policy]
+impl NotificationPolicy {
+    pub fn update(user: &User, notification: &Notification) -> Access {
+        if user.id == notification.user_id {
+            Access::allow()
+        } else {
+            Access::deny_as_not_found()
+        }
     }
 }
 

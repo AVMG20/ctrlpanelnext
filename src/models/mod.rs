@@ -21,7 +21,7 @@ pub use game_template::{
     DockerImage, EnvironmentContext, GameTemplate, GameTemplateFactory, PortProtocol, TemplateVariable,
 };
 pub use limits::Limits;
-pub use notification::{Notification, NotificationFactory, NotificationLevel};
+pub use notification::{Notification, NotificationFactory, NotificationLevel, NotificationPolicy};
 pub use product::{Product, ProductFactory};
 pub use product_option::{
     OptionKind, ProductOption, ProductOptionFactory, ProductOptionValue, ProductOptionValueFactory,
