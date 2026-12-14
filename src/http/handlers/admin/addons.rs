@@ -6,6 +6,7 @@ use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, ValidatesRequest};
 use serde::Serialize;
 
+use crate::billing::Credits;
 use crate::models::{Addon, AddonOffer, AddonResource, AdminPolicy, Product};
 use crate::store;
 
@@ -193,6 +194,7 @@ struct AddonRow {
     slug: String,
     resource: AddonResource,
     amount: u32,
+    price_per_month: Credits,
     price_per_month_formatted: String,
     max_quantity: u32,
     is_active: bool,
@@ -207,6 +209,7 @@ impl From<&Addon> for AddonRow {
             slug: addon.slug.clone(),
             resource: addon.resource,
             amount: addon.amount,
+            price_per_month: addon.price_per_month,
             price_per_month_formatted: addon.price_per_month.formatted(),
             max_quantity: addon.max_quantity,
             is_active: addon.is_active,

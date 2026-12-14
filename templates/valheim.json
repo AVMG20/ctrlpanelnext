@@ -1,0 +1,97 @@
+{
+    "$schema": "./schema/v1.json",
+    "format": "ctrlpanel-template/1",
+    "slug": "valheim",
+    "name": "Valheim",
+    "description": "A dedicated Valheim server on the lloesche/valheim-server image, with optional BepInEx mod support.",
+    "notes": "Valheim listens on the primary port and uses the one after it for Steam queries (UDP), so servers get two consecutive ports. The image starts as root under supervisord and drops to PUID/PGID, so it needs root with a few capabilities. It saves and stops cleanly on SIGTERM, so there is no stop command.",
+    "source": "https://github.com/lloesche/valheim-server-docker#environment-variables",
+    "image": "lloesche/valheim-server:latest",
+    "stop": { "signal": "SIGTERM" },
+    "ready_pattern": "Game server connected",
+    "port": { "container": 2456, "protocol": "udp", "env": "SERVER_PORT" },
+    "data_path": "/config",
+    "container": {
+        "run_as_root": true,
+        "capabilities": ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID", "KILL"]
+    },
+    "variables": [
+        {
+            "key": "SERVER_NAME",
+            "label": "Server name",
+            "description": "Shown in the in-game server browser.",
+            "default": "{{server_name}}",
+            "rules": "required|max:64",
+            "editable": true
+        },
+        {
+            "key": "WORLD_NAME",
+            "label": "World name",
+            "description": "The world file to load or create.",
+            "default": "Dedicated",
+            "rules": "required|alpha_dash|max:32",
+            "editable": true
+        },
+        {
+            "key": "SERVER_PASS",
+            "label": "Server password",
+            "description": "At least 5 characters, and not part of the server name.",
+            "default": "changeme",
+            "rules": "required|min:5|max:32",
+            "editable": true,
+            "secret": true
+        },
+        {
+            "key": "SERVER_PUBLIC",
+            "label": "List publicly",
+            "description": "Show the server in the community server list.",
+            "default": "true",
+            "choices": [
+                { "value": "true", "label": "Listed" },
+                { "value": "false", "label": "Unlisted" }
+            ],
+            "editable": true
+        },
+        {
+            "key": "BEPINEX",
+            "label": "BepInEx mod support",
+            "description": "Install BepInEx so mods can be added to the plugins folder.",
+            "default": "false",
+            "choices": [
+                { "value": "false", "label": "Vanilla" },
+                { "value": "true", "label": "BepInEx" }
+            ],
+            "order_option": {
+                "required": false,
+                "display": "toggle",
+                "hint": "Installs the BepInEx framework so you can add community mods."
+            }
+        },
+        {
+            "key": "SERVER_ARGS",
+            "label": "World preset",
+            "description": "Extra server arguments, such as a world modifier preset.",
+            "default": "-preset normal"
+        },
+        {
+            "key": "BACKUPS",
+            "label": "Image backups",
+            "description": "Disabled, because the panel manages backups.",
+            "default": "false"
+        },
+        {
+            "key": "PUID",
+            "label": "User ID",
+            "description": "The user the game drops to. Match the runtime user in the Docker settings.",
+            "default": "1000",
+            "rules": "required|integer"
+        },
+        {
+            "key": "PGID",
+            "label": "Group ID",
+            "description": "The group the game drops to. Match the runtime group in the Docker settings.",
+            "default": "1000",
+            "rules": "required|integer"
+        }
+    ]
+}

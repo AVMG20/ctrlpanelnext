@@ -1,3 +1,5 @@
+pub mod billing;
+
 use laravel::event::{Event, listener};
 
 use crate::events::ExampleEvent;

@@ -1,4 +1,4 @@
-use app::models::{Category, Product, Server, User};
+use app::models::{Allocation, Category, Product, Server, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -129,7 +129,7 @@ async fn shared_props_describe_the_user_without_secrets(app: Application) -> lar
         .missing("auth.user.remember_token")
         .equals("notifications.unread_count", 0)
         .equals("branding.store_name", "CtrlPanel")
-        .equals("branding.theme", "violet")
+        .equals("branding.theme", "ember")
         .equals("branding.favicon_url", "/favicon.svg");
 
     Ok(())
@@ -158,6 +158,48 @@ async fn admins_see_the_admin_area(app: Application) -> laravel::Result<()> {
             .assert_inertia()
             .component(component);
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn admins_see_servers_with_their_owners_and_allocations_with_their_servers(
+    app: Application,
+) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let owner = create!(User::factory() { name: "Alice Blocks", email: "alice@example.com" }).await?;
+    let product = create!(Product::factory() { name: "Stone" }).await?;
+    let server = create!(Server::factory() { user: &owner, product: &product, name: "Skyblock" }).await?;
+    create!(Allocation::factory() { server: &server, port: 25565_u16, is_primary: true }).await?;
+    create!(Allocation::factory() { port: 25566_u16 }).await?;
+
+    app.get("/admin/servers")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Admin/Servers/Index")
+        .has_count("servers", 1)
+        .equals("servers.0.name", "Skyblock")
+        .equals("servers.0.plan", "Stone")
+        .equals("servers.0.owner.id", owner.id)
+        .equals("servers.0.owner.email", "alice@example.com")
+        .equals("servers.0.status", "installing")
+        .equals("servers.0.price_per_month_formatted", "5")
+        .missing("servers.0.environment");
+
+    app.get("/admin/allocations")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Admin/Allocations/Index")
+        .has_count("allocations", 2)
+        .equals("allocations.0.ip", "127.0.0.1")
+        .equals("allocations.0.port", 25565)
+        .equals("allocations.0.is_primary", true)
+        .equals("allocations.0.server.name", "Skyblock")
+        .equals("allocations.1.server", json!(null));
 
     Ok(())
 }

@@ -10,6 +10,7 @@ const props = defineProps<{ error: { status: number; message: string } }>();
 const title = computed(
     () =>
         ({
+            402: 'Not enough credits',
             403: 'Access denied',
             404: 'Page not found',
             419: 'Page expired',
@@ -21,20 +22,20 @@ const title = computed(
 </script>
 
 <template>
-    <div class="relative flex min-h-svh flex-col items-center justify-center overflow-hidden px-6 text-center">
-        <div class="bg-hero-gradient pointer-events-none absolute inset-0" />
-        <div class="bg-grid pointer-events-none absolute inset-0" />
-        <div class="relative flex flex-col items-center">
-            <AppLogo :show-name="false" class="mb-10" />
-            <p class="font-heading text-gradient-primary text-7xl font-bold tracking-tight tabular-nums">
-                {{ error.status }}
-            </p>
-            <h1 class="mt-4 text-xl font-semibold">{{ title }}</h1>
-            <p class="mt-2 max-w-md text-sm text-muted-foreground">{{ error.message }}</p>
-            <div class="mt-8 flex gap-2">
-                <Button as-child><Link href="/">Back to the store</Link></Button>
-                <Button variant="outline" as-child><Link href="/dashboard">Dashboard</Link></Button>
+    <div class="flex min-h-svh flex-col">
+        <header class="border-b-2 bg-card">
+            <div class="shell flex h-16 items-center">
+                <Link href="/" aria-label="Store"><AppLogo /></Link>
             </div>
-        </div>
+        </header>
+        <main class="shell flex flex-1 flex-col justify-center gap-6 py-16">
+            <p class="figure text-[clamp(6rem,16vw,14rem)] leading-none text-answer">{{ error.status }}</p>
+            <h1 class="text-section font-black tracking-tight">{{ title }}</h1>
+            <p class="max-w-[52ch] text-lead text-muted-foreground">{{ error.message }}</p>
+            <div class="mt-4 flex flex-wrap gap-4">
+                <Button variant="press" size="xl" as-child><Link href="/">Back to the store</Link></Button>
+                <Button variant="press-quiet" size="xl" as-child><Link href="/dashboard">Dashboard</Link></Button>
+            </div>
+        </main>
     </div>
 </template>

@@ -16,12 +16,12 @@ defineProps<{ status?: string | null }>();
 </script>
 
 <template>
-    <div class="mb-6 text-center">
-        <h1 class="text-xl font-semibold">Welcome back</h1>
-        <p class="mt-1 text-sm text-muted-foreground">Log in to manage your servers.</p>
+    <div class="mb-8">
+        <h1 class="display-line text-3xl sm:text-4xl">Welcome back</h1>
+        <p class="mt-3 text-muted-foreground">Log in to manage your servers.</p>
     </div>
 
-    <Alert v-if="status" class="mb-4 border-success/30 bg-success/10 text-success">
+    <Alert v-if="status" class="mb-4 border-2 border-success bg-card text-success">
         <AlertDescription class="text-success">{{ status }}</AlertDescription>
     </Alert>
 
@@ -32,14 +32,29 @@ defineProps<{ status?: string | null }>();
         :reset-on-error="['password']"
         class="flex flex-col gap-4"
     >
-        <div class="grid gap-2">
+        <div class="grid content-start gap-2">
             <Label for="email">Email</Label>
-            <Input id="email" name="email" type="email" autocomplete="username" required autofocus />
+            <Input
+                class="h-12 rounded-sm border-2 border-muted-foreground text-base"
+                id="email"
+                name="email"
+                type="email"
+                autocomplete="username"
+                required
+                autofocus
+            />
             <InputError :message="errors.email" />
         </div>
-        <div class="grid gap-2">
+        <div class="grid content-start gap-2">
             <Label for="password">Password</Label>
-            <Input id="password" name="password" type="password" autocomplete="current-password" required />
+            <Input
+                class="h-12 rounded-sm border-2 border-muted-foreground text-base"
+                id="password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                required
+            />
             <InputError :message="errors.password" />
         </div>
         <div class="flex items-center justify-between">
@@ -47,17 +62,25 @@ defineProps<{ status?: string | null }>();
                 <Checkbox name="remember" value="1" />
                 Remember me
             </Label>
-            <Link href="/forgot-password" class="text-xs text-muted-foreground hover:text-foreground">
+            <Link
+                href="/forgot-password"
+                class="text-sm font-bold whitespace-nowrap underline decoration-answer decoration-2 underline-offset-4"
+            >
                 Forgot password?
             </Link>
         </div>
-        <Button type="submit" class="w-full" :disabled="processing">
+        <Button type="submit" variant="press" size="xl" class="mt-2 w-full" :disabled="processing">
             <LoaderCircle v-if="processing" class="animate-spin" />
             Log in
         </Button>
     </Form>
 
-    <p class="mt-6 text-center text-sm text-muted-foreground">
-        New here? <Link href="/register" class="font-medium text-primary hover:underline">Create an account</Link>
+    <p class="mt-8 text-sm text-muted-foreground">
+        New here?
+        <Link
+            href="/register"
+            class="font-bold text-foreground underline decoration-answer decoration-2 underline-offset-4"
+            >Create an account</Link
+        >
     </p>
 </template>

@@ -3,13 +3,18 @@ use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
 use serde::Serialize;
 
-use crate::http::handlers::store::{self, ProductCard};
+use crate::http::handlers::store::{self, DraftPreview, ProductCard};
 use crate::models::{Category, Product, Setting, User};
 use crate::settings::StoreContent;
 
 pub async fn show(auth: Auth<User>, category: Category) -> laravel::Result<Page> {
     laravel::abort_unless(category.is_visible || store::is_previewer(&auth).await?, 404)?;
 
+    page(category, None).await
+}
+
+/// The category page, for customers or, with a [`DraftPreview`], for the admin editing it.
+pub async fn page(category: Category, draft_preview: Option<DraftPreview>) -> laravel::Result<Page> {
     let products = category
         .products()
         .filter(Product::is_listed())
@@ -34,6 +39,7 @@ pub async fn show(auth: Auth<User>, category: Category) -> laravel::Result<Page>
             products,
             categories => store::navigation().await?,
             store_content => Setting::get::<StoreContent>().await?,
+            draft_preview,
         },
     ))
 }

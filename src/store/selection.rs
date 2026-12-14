@@ -1,15 +1,14 @@
 use std::collections::BTreeMap;
 
-use laravel::prelude::*;
 use serde::Serialize;
 
 use crate::billing::pricing::{self, AddonChoice, OptionChoice, PricingError, Quote};
-use crate::models::{Addon, Category, OfferedAddon, OptionKind, Product, ProductOption, ProductOptionValue};
+use crate::models::{Addon, Category, OfferedAddon, Product, ProductOption, ProductOptionValue};
 
 /// What a customer configured on a product page, carried from the configurator to checkout in
 /// the query string: `?options[<option id>]=<value id>&addons[<addon id>]=<quantity>`.
 ///
-/// Options left out fall back to their default value, and addons left out aren't added.
+/// Options left out fall back to the product's default choice, and addons left out aren't added.
 #[laravel::query]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Selection {
@@ -59,7 +58,8 @@ pub enum SelectionError {
 pub struct Offer {
     pub product: Product,
     pub category: Category,
-    /// The product's options in display order, with their values loaded in display order.
+    /// The options the product offers in display order, with their values loaded in display order.
+    /// Only [`ProductOption::sold_values`] may be chosen.
     pub options: Vec<ProductOption>,
     /// The active addons offered on the product with the product's terms, in display order.
     pub addons: Vec<OfferedAddon>,
@@ -67,19 +67,16 @@ pub struct Offer {
 
 impl Offer {
     pub async fn load(product: Product) -> laravel::Result<Self> {
-        let category = Category::find_or_fail(product.category_id).await?;
+        let options = ProductOption::for_product(&product).await?;
 
-        let options = product
-            .options()
-            .with(ProductOption::values.query(|values| {
-                values
-                    .order_by(ProductOptionValue::sort_order)
-                    .order_by(ProductOptionValue::id)
-            }))
-            .order_by(ProductOption::sort_order)
-            .order_by(ProductOption::id)
-            .get()
-            .await?;
+        Self::with_options(product, options).await
+    }
+
+    /// The offer with the given options instead of the stored ones, such as a draft's, keeping
+    /// those the product offers.
+    pub async fn with_options(product: Product, mut options: Vec<ProductOption>) -> laravel::Result<Self> {
+        let category = Category::find_or_fail(product.category_id).await?;
+        options.retain(|option| option.is_offered);
 
         let addons = product
             .addons()
@@ -141,9 +138,8 @@ impl Offer {
 
         let mut options = Vec::with_capacity(self.options.len());
         for option in &self.options {
-            if let Some(value) = chosen_value(option, selection.options.get(&option.id))? {
-                options.push(OptionChoice { option, value });
-            }
+            let value = chosen_value(option, selection.options.get(&option.id))?;
+            options.push(OptionChoice { option, value });
         }
 
         let mut addons = Vec::new();
@@ -171,36 +167,28 @@ impl Offer {
     }
 }
 
-/// The value chosen for an option: the selected one, else the option's default, else (for a
-/// required option or a toggle, which is always off or on) its first value.
+/// The value chosen for an option: the selected one if the product sells it, else the product's
+/// default, else its first sold value.
 fn chosen_value<'a>(
     option: &'a ProductOption,
     selected: Option<&u64>,
-) -> Result<Option<&'a ProductOptionValue>, SelectionError> {
-    let mut values = option.values.iter();
-
-    let value = match selected {
-        Some(id) => Some(
-            values
-                .find(|value| value.id == *id)
-                .ok_or_else(|| SelectionError::UnknownValue {
+) -> Result<&'a ProductOptionValue, SelectionError> {
+    let value =
+        match selected {
+            Some(id) => Some(option.sold_values().find(|value| value.id == *id).ok_or_else(|| {
+                SelectionError::UnknownValue {
                     option: option.name.clone(),
-                })?,
-        ),
-        None => match option.values.iter().find(|value| value.is_default) {
-            Some(value) => Some(value),
-            None if option.is_required || option.kind == OptionKind::Toggle => values.next(),
-            None => None,
-        },
-    };
+                }
+            })?),
+            None => option
+                .sold_values()
+                .find(|value| value.is_default)
+                .or_else(|| option.sold_values().next()),
+        };
 
-    if value.is_none() && option.is_required {
-        return Err(SelectionError::MissingOption {
-            option: option.name.clone(),
-        });
-    }
-
-    Ok(value)
+    value.ok_or_else(|| SelectionError::MissingOption {
+        option: option.name.clone(),
+    })
 }
 
 /// A product with a validated set of choices, ready to be priced or ordered.

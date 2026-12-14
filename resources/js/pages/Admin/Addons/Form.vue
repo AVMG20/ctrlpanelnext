@@ -98,12 +98,12 @@ function submit() {
                     <CardTitle>Details</CardTitle>
                 </CardHeader>
                 <CardContent class="grid gap-4 sm:grid-cols-2">
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="name">Name</Label>
                         <Input id="name" v-model="form.name" required placeholder="Extra backup slot" />
                         <InputError :message="form.errors.name" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="slug">Slug</Label>
                         <Input id="slug" v-model="form.slug" required @input="slugEdited = true" />
                         <InputError :message="form.errors.slug" />
@@ -124,7 +124,7 @@ function submit() {
                     >
                 </CardHeader>
                 <CardContent class="grid gap-4 sm:grid-cols-2">
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="resource">Resource</Label>
                         <Select v-model="form.resource">
                             <SelectTrigger id="resource" class="w-full"><SelectValue /></SelectTrigger>
@@ -140,7 +140,7 @@ function submit() {
                         </Select>
                         <InputError :message="form.errors.resource" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="amount"
                             >Amount per unit <span class="text-muted-foreground">({{ unit }})</span></Label
                         >
@@ -148,12 +148,12 @@ function submit() {
                         <p class="text-xs text-muted-foreground">{{ preview }} per unit</p>
                         <InputError :message="form.errors.amount" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="price_per_month">Credits per month, per unit</Label>
                         <Input id="price_per_month" v-model="form.price_per_month" inputmode="decimal" required />
                         <InputError :message="form.errors.price_per_month" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="max_quantity">Maximum per server</Label>
                         <Input id="max_quantity" v-model.number="form.max_quantity" type="number" min="1" required />
                         <InputError :message="form.errors.max_quantity" />
@@ -168,7 +168,7 @@ function submit() {
                 </CardHeader>
                 <CardContent class="flex flex-col gap-5">
                     <p v-if="products.length === 0" class="text-sm text-muted-foreground">No products yet.</p>
-                    <div v-for="[category, items] in groups" :key="category" class="grid gap-2">
+                    <div v-for="[category, items] in groups" :key="category" class="grid content-start gap-2">
                         <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">{{ category }}</p>
                         <div class="grid gap-2 sm:grid-cols-2">
                             <Label
@@ -202,7 +202,7 @@ function submit() {
                         </span>
                         <Switch v-model="form.is_active" />
                     </Label>
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="sort_order">Sort order</Label>
                         <Input id="sort_order" v-model.number="form.sort_order" type="number" min="0" />
                         <InputError :message="form.errors.sort_order" />

@@ -32,6 +32,7 @@ const page = usePage();
 const { appearance } = useAppearance();
 
 const presets: { value: ThemePreset; label: string }[] = [
+    { value: 'ember', label: 'Ember' },
     { value: 'violet', label: 'Violet' },
     { value: 'emerald', label: 'Emerald' },
     { value: 'crimson', label: 'Crimson' },
@@ -52,7 +53,7 @@ const form = useForm({
 
 watch(() => form.theme, applyThemePreset);
 
-onBeforeUnmount(() => applyThemePreset(page.props.branding?.theme ?? 'violet'));
+onBeforeUnmount(() => applyThemePreset(page.props.branding?.theme ?? 'ember'));
 
 function submit() {
     form.put('/admin/settings/branding', {
@@ -82,7 +83,7 @@ function submit() {
                     <InputError :message="form.errors.store_name" />
                 </div>
                 <div class="grid gap-6 md:grid-cols-3">
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="logo">Logo</Label>
                         <ImageUpload
                             id="logo"
@@ -94,7 +95,7 @@ function submit() {
                         />
                         <InputError :message="form.errors.logo" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="icon">Icon</Label>
                         <ImageUpload
                             id="icon"
@@ -105,7 +106,7 @@ function submit() {
                         />
                         <InputError :message="form.errors.icon" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="favicon">Favicon</Label>
                         <ImageUpload
                             id="favicon"
@@ -124,11 +125,11 @@ function submit() {
             <CardHeader>
                 <CardTitle>Theme</CardTitle>
                 <CardDescription
-                    >The accent color across the store, dashboard, and admin. Previewed live.</CardDescription
+                    >The two signal colors across the store, dashboard, and admin. Previewed live.</CardDescription
                 >
             </CardHeader>
             <CardContent>
-                <div role="radiogroup" aria-label="Theme" class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                <div role="radiogroup" aria-label="Theme" class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
                     <button
                         v-for="preset in presets"
                         :key="preset.value"
@@ -146,9 +147,8 @@ function submit() {
                         @click="form.theme = preset.value"
                     >
                         <span class="flex items-center gap-1.5">
-                            <span class="glow-primary size-6 rounded-full bg-primary" />
-                            <span class="size-4 rounded-full bg-primary/50" />
-                            <span class="size-3 rounded-full bg-primary/20" />
+                            <span class="size-6 rounded-sm bg-primary" />
+                            <span class="size-6 rounded-sm bg-answer" />
                         </span>
                         <span
                             class="h-6 rounded bg-primary text-center text-xs leading-6 font-medium text-primary-foreground"

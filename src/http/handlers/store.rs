@@ -90,6 +90,12 @@ pub async fn public_url(path: Option<&str>) -> laravel::Result<Option<String>> {
     }
 }
 
+/// Marks a storefront page rendered from an admin's unpublished draft, linking back to the editor.
+#[derive(Serialize)]
+pub struct DraftPreview {
+    pub edit_url: String,
+}
+
 #[derive(Serialize)]
 pub struct CategoryLink {
     pub name: String,

@@ -329,6 +329,26 @@ async fn options_of_another_product_are_rejected(_app: Application) -> laravel::
     Ok(())
 }
 
+#[laravel::test]
+async fn options_the_product_doesnt_sell_are_rejected(_app: Application) -> laravel::Result<()> {
+    let product = product().await?;
+    let software = create!(ProductOption::factory() { product: &product, name: "Software" }).await?;
+    let unsold = create!(ProductOptionValue::factory() { product_option: &software, is_offered: false }).await?;
+    let seed = create!(ProductOption::factory() { product: &product, name: "Seed", is_offered: false }).await?;
+    let random = create!(ProductOptionValue::factory() { product_option: &seed }).await?;
+
+    for (option, value) in [(&software, &unsold), (&seed, &random)] {
+        assert_eq!(
+            pricing::quote(&product, &[OptionChoice { option, value }], &[]).unwrap_err(),
+            PricingError::NotSold {
+                option: option.name.clone()
+            }
+        );
+    }
+
+    Ok(())
+}
+
 async fn product() -> laravel::Result<Product> {
     create!(Product::factory() {
         limits: (Limits {

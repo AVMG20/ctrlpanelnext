@@ -1,3 +1,4 @@
+use laravel::db;
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
 use laravel::model::{JoinValues, create, joined, update};
@@ -8,10 +9,10 @@ use serde::Serialize;
 
 use crate::billing::Credits;
 use crate::models::{
-    Addon, AddonDisplay, AddonOffer, AddonResource, AdminPolicy, Category, GameTemplate, Limits, OptionKind, Product,
-    ProductOption, ProductOptionValue, Server,
+    Addon, AddonDisplay, AddonOffer, AddonResource, AdminPolicy, Category, ChoiceTerms, GameTemplate, Limits,
+    OptionKind, OptionTerms, Product, ProductOption, Server, VariableChoice,
 };
-use crate::store::{self, html};
+use crate::store;
 
 #[laravel::input(fills = Product)]
 pub struct ProductForm {
@@ -76,14 +77,14 @@ pub struct ProductForm {
     #[fill(skip)]
     #[validate(required, decimal(0, 3), min_value(0), max_value(1_000_000_000), label = "setup fee")]
     pub setup_fee: Decimal,
-    #[validate(max_length(100_000))]
-    pub content_before: Option<String>,
-    #[validate(max_length(100_000))]
-    pub content_after: Option<String>,
     #[fill(skip)]
     #[serde(default)]
     #[validate(max_items(100))]
     pub addons: Vec<AddonTermsForm>,
+    #[fill(skip)]
+    #[serde(default)]
+    #[validate(max_items(100))]
+    pub options: Vec<OptionTermsForm>,
 }
 
 /// An addon the product offers, and how: a toggle, or a quantity up to the product's own cap.
@@ -95,6 +96,31 @@ pub struct AddonTermsForm {
     #[validate(min_value(1), max_value(1000), label = "maximum quantity")]
     pub max_quantity: Option<u32>,
     #[validate(decimal(0, 3), min_value(0), max_value(1_000_000_000), label = "monthly price")]
+    pub price_per_month: Option<Decimal>,
+}
+
+/// How the product sells one of its template's order options. Its choices are complete: a choice
+/// left out isn't sold. An option left out keeps its current terms.
+#[laravel::input]
+pub struct OptionTermsForm {
+    #[validate(required, max_length(255), label = "option")]
+    pub env_key: String,
+    #[serde(default)]
+    pub is_offered: bool,
+    #[validate(max_length(255))]
+    pub default: Option<String>,
+    #[serde(default)]
+    #[validate(max_items(500))]
+    pub choices: Vec<ChoiceTermsForm>,
+}
+
+#[laravel::input]
+pub struct ChoiceTermsForm {
+    #[validate(required, max_length(255), label = "choice")]
+    pub value: String,
+    #[serde(default)]
+    pub is_offered: bool,
+    #[validate(decimal(0, 3), min_value(0), max_value(1_000_000_000), label = "surcharge")]
     pub price_per_month: Option<Decimal>,
 }
 
@@ -114,12 +140,6 @@ impl ValidatesRequest for ProductForm {
 }
 
 impl ProductForm {
-    fn sanitized(mut self) -> Self {
-        self.content_before = html::sanitize_optional(self.content_before.take());
-        self.content_after = html::sanitize_optional(self.content_after.take());
-        self
-    }
-
     fn limits(&self) -> Limits {
         Limits {
             memory_mb: self.memory_mb,
@@ -158,6 +178,72 @@ impl ProductForm {
 
         Ok(offers)
     }
+
+    /// The option terms to sync, checked against the template's order options. A required option
+    /// is always offered, and an offered option sells at least one choice, its default among them.
+    fn option_terms(&self, template: &GameTemplate) -> laravel::Result<Vec<OptionTerms>> {
+        let mut all: Vec<OptionTerms> = Vec::with_capacity(self.options.len());
+
+        for (index, terms) in self.options.iter().enumerate() {
+            let Some((variable, order_option)) = template
+                .variables
+                .iter()
+                .find(|variable| variable.key == terms.env_key)
+                .and_then(|variable| Some((variable, variable.order_option.as_ref()?)))
+            else {
+                invalid!(format!("options.{index}.env_key") => format!("{} has no {} order option.", template.name, terms.env_key));
+            };
+            if all.iter().any(|existing| existing.env_key == terms.env_key) {
+                invalid!(format!("options.{index}.env_key") => "This option is listed twice.");
+            }
+
+            for (choice_index, choice) in terms.choices.iter().enumerate() {
+                if !variable.choices.iter().any(|known| known.value == choice.value) {
+                    invalid!(format!("options.{index}.choices.{choice_index}.value") => format!("{} isn't one of the template's choices.", choice.value));
+                }
+            }
+
+            let is_offered = order_option.required || terms.is_offered;
+            let is_sold = |value: &str| {
+                terms
+                    .choices
+                    .iter()
+                    .any(|choice| choice.value == value && choice.is_offered)
+            };
+            if is_offered && !terms.choices.iter().any(|choice| choice.is_offered) {
+                invalid!(format!("options.{index}.choices") => "Sell at least one choice.");
+            }
+            if is_offered && terms.default.as_deref().is_some_and(|default| !is_sold(default)) {
+                invalid!(format!("options.{index}.default") => "The default must be a choice you sell.");
+            }
+
+            all.push(OptionTerms {
+                env_key: terms.env_key.clone(),
+                is_offered: Some(is_offered),
+                default: terms.default.clone(),
+                choices: variable
+                    .choices
+                    .iter()
+                    .map(|known| {
+                        let choice = terms.choices.iter().find(|choice| choice.value == known.value);
+
+                        ChoiceTerms {
+                            value: known.value.clone(),
+                            is_offered: Some(choice.is_some_and(|choice| choice.is_offered)),
+                            price_per_month: Some(
+                                choice
+                                    .and_then(|choice| choice.price_per_month.as_ref())
+                                    .map(store::credits)
+                                    .unwrap_or_default(),
+                            ),
+                        }
+                    })
+                    .collect(),
+            });
+        }
+
+        Ok(all)
+    }
 }
 
 pub async fn index() -> laravel::Result<Page> {
@@ -188,22 +274,26 @@ pub async fn create() -> laravel::Result<Page> {
 }
 
 pub async fn store(Valid(form): Valid<ProductForm>) -> laravel::Result<Redirect> {
-    let form = form.sanitized();
     let offers = form.addon_offers()?;
+    let template = GameTemplate::find_or_fail(form.game_template_id).await?;
+    let terms = form.option_terms(&template)?;
 
-    let product = create!(Product {
-        limits: form.limits(),
-        price_per_month: store::credits(&form.price_per_month),
-        setup_fee: store::credits(&form.setup_fee),
-        ..&form
+    let product = db::transaction(async |_| {
+        let product = create!(Product {
+            limits: form.limits(),
+            price_per_month: store::credits(&form.price_per_month),
+            setup_fee: store::credits(&form.setup_fee),
+            ..&form
+        })
+        .await?;
+        product.addons().sync(offers).await?;
+        ProductOption::sync(&product, &template, &terms).await?;
+
+        Ok(product)
     })
     .await?;
-    product.addons().sync(offers).await?;
 
-    inertia::flash(
-        "success",
-        format!("{} was created. Add its options below.", product.name),
-    )?;
+    inertia::flash("success", format!("{} was created.", product.name))?;
 
     Ok(redirect!(edit, &product))
 }
@@ -214,6 +304,8 @@ pub async fn edit(product: Product) -> laravel::Result<Page> {
     Ok(inertia::render(
         "Admin/Products/Form",
         props! {
+            draft => product.draft.clone(),
+            draft_saved_at => product.draft_saved_at,
             product => ProductDetails::load(product).await?,
             choices => Choices::load().await?,
         },
@@ -221,17 +313,24 @@ pub async fn edit(product: Product) -> laravel::Result<Page> {
 }
 
 pub async fn update(mut product: Product, Valid(form): Valid<ProductForm>) -> laravel::Result<Redirect> {
-    let form = form.sanitized();
     let offers = form.addon_offers()?;
+    let template = GameTemplate::find_or_fail(form.game_template_id).await?;
+    let terms = form.option_terms(&template)?;
 
-    update!(product {
-        limits: form.limits(),
-        price_per_month: store::credits(&form.price_per_month),
-        setup_fee: store::credits(&form.setup_fee),
-        ..&form
+    db::transaction(async |_| {
+        update!(product {
+            limits: form.limits(),
+            price_per_month: store::credits(&form.price_per_month),
+            setup_fee: store::credits(&form.setup_fee),
+            draft: None,
+            draft_saved_at: None,
+            ..&form
+        })
+        .await?;
+        product.addons().sync(offers).await?;
+        ProductOption::sync(&product, &template, &terms).await
     })
     .await?;
-    product.addons().sync(offers).await?;
 
     inertia::flash("success", format!("{} was saved.", product.name))?;
 
@@ -268,6 +367,10 @@ struct ProductRow {
     category: String,
     category_slug: String,
     game: String,
+    memory_mb: u32,
+    cpu_percent: u32,
+    disk_mb: u32,
+    price_per_month: Credits,
     price_per_month_formatted: String,
     is_visible: bool,
     is_featured: bool,
@@ -283,6 +386,10 @@ impl From<&Product> for ProductRow {
             category: product.category.name.clone(),
             category_slug: product.category.slug.clone(),
             game: product.game_template.name.clone(),
+            memory_mb: product.limits.memory_mb,
+            cpu_percent: product.limits.cpu_percent,
+            disk_mb: product.limits.disk_mb,
+            price_per_month: product.price_per_month,
             price_per_month_formatted: product.price_per_month.formatted(),
             is_visible: product.is_visible,
             is_featured: product.is_featured,
@@ -291,7 +398,7 @@ impl From<&Product> for ProductRow {
     }
 }
 
-/// A product with everything its edit page manages: its fields, options, and addons.
+/// A product with everything its edit page manages: its fields, option terms, and addons.
 #[derive(Serialize)]
 struct ProductDetails {
     #[serde(flatten)]
@@ -299,9 +406,8 @@ struct ProductDetails {
     price_per_month_formatted: String,
     setup_fee_formatted: String,
     addons: Vec<AddonTerms>,
-    options: Vec<OptionDetails>,
+    options: Vec<OptionTermsDetails>,
     servers_count: u64,
-    store_url: String,
 }
 
 impl ProductDetails {
@@ -319,28 +425,17 @@ impl ProductDetails {
                 price_per_month: addon.join.price_per_month.map(Credits::formatted),
             })
             .collect();
-        let options = product
-            .options()
-            .with(ProductOption::values.query(|values| {
-                values
-                    .order_by(ProductOptionValue::sort_order)
-                    .order_by(ProductOptionValue::id)
-            }))
-            .order_by(ProductOption::sort_order)
-            .order_by(ProductOption::id)
-            .get()
+        let options = ProductOption::for_product(&product)
             .await?
             .iter()
-            .map(OptionDetails::from)
+            .map(OptionTermsDetails::from)
             .collect();
         let servers_count = Server::query()
             .filter(Server::product_id.eq(product.id))
             .count()
             .await?;
-        let category = Category::find_or_fail(product.category_id).await?;
 
         Ok(Self {
-            store_url: format!("/store/{}/{}", category.slug, product.slug),
             price_per_month_formatted: product.price_per_month.formatted(),
             setup_fee_formatted: product.setup_fee.formatted(),
             product,
@@ -360,54 +455,42 @@ struct AddonTerms {
     price_per_month: Option<String>,
 }
 
+/// How the product sells one of its template's order options, with surcharges as the form edits
+/// them.
 #[derive(Serialize)]
-struct OptionDetails {
-    id: u64,
-    name: String,
-    description: Option<String>,
-    kind: OptionKind,
+struct OptionTermsDetails {
     env_key: String,
-    is_required: bool,
-    sort_order: i32,
-    values: Vec<OptionValueDetails>,
+    is_offered: bool,
+    default: Option<String>,
+    choices: Vec<ChoiceTermsDetails>,
 }
 
-impl From<&ProductOption> for OptionDetails {
+#[derive(Serialize)]
+struct ChoiceTermsDetails {
+    value: String,
+    is_offered: bool,
+    price_per_month: String,
+}
+
+impl From<&ProductOption> for OptionTermsDetails {
     fn from(option: &ProductOption) -> Self {
         Self {
-            id: option.id,
-            name: option.name.clone(),
-            description: option.description.clone(),
-            kind: option.kind,
             env_key: option.env_key.clone(),
-            is_required: option.is_required,
-            sort_order: option.sort_order,
-            values: option.values.iter().map(OptionValueDetails::from).collect(),
-        }
-    }
-}
-
-#[derive(Serialize)]
-struct OptionValueDetails {
-    id: u64,
-    label: String,
-    value: String,
-    price_per_month: Credits,
-    price_per_month_formatted: String,
-    is_default: bool,
-    sort_order: i32,
-}
-
-impl From<&ProductOptionValue> for OptionValueDetails {
-    fn from(value: &ProductOptionValue) -> Self {
-        Self {
-            id: value.id,
-            label: value.label.clone(),
-            value: value.value.clone(),
-            price_per_month: value.price_per_month,
-            price_per_month_formatted: value.price_per_month.formatted(),
-            is_default: value.is_default,
-            sort_order: value.sort_order,
+            is_offered: option.is_offered,
+            default: option
+                .values
+                .iter()
+                .find(|value| value.is_default)
+                .map(|value| value.value.clone()),
+            choices: option
+                .values
+                .iter()
+                .map(|value| ChoiceTermsDetails {
+                    value: value.value.clone(),
+                    is_offered: value.is_offered,
+                    price_per_month: value.price_per_month.formatted(),
+                })
+                .collect(),
         }
     }
 }
@@ -430,13 +513,19 @@ struct Choice {
 struct TemplateChoice {
     id: u64,
     name: String,
-    variables: Vec<VariableChoice>,
+    order_options: Vec<OrderOptionChoice>,
 }
 
+/// One of a template's order options, which every product on the template inherits.
 #[derive(Serialize)]
-struct VariableChoice {
+struct OrderOptionChoice {
     key: String,
     label: String,
+    hint: Option<String>,
+    required: bool,
+    display: OptionKind,
+    default: String,
+    choices: Vec<VariableChoice>,
 }
 
 #[derive(Serialize)]
@@ -471,12 +560,21 @@ impl Choices {
             .into_iter()
             .map(|template| TemplateChoice {
                 id: template.id,
-                variables: template
+                order_options: template
                     .variables
                     .iter()
-                    .map(|variable| VariableChoice {
-                        key: variable.key.clone(),
-                        label: variable.label.clone(),
+                    .filter_map(|variable| {
+                        let option = variable.order_option.as_ref()?;
+
+                        Some(OrderOptionChoice {
+                            key: variable.key.clone(),
+                            label: option.label.clone().unwrap_or_else(|| variable.label.clone()),
+                            hint: option.hint.clone().or_else(|| variable.description.clone()),
+                            required: option.required,
+                            display: option.display,
+                            default: variable.default.clone(),
+                            choices: variable.choices.clone(),
+                        })
                     })
                     .collect(),
                 name: template.name,

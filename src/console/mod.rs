@@ -3,6 +3,8 @@ mod inspire;
 
 use laravel::schedule::{self, Schedule};
 
+use crate::runtime;
+
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
     schedule.command("inspire").hourly();
@@ -12,6 +14,18 @@ fn schedule(schedule: &mut Schedule) {
         .name("billing")
         .every_minute()
         .without_overlapping()
+        .on_one_runner();
+
+    schedule
+        .call(runtime::disk::enforce_limits)
+        .name("enforce-disk-limits")
+        .every_five_minutes()
+        .without_overlapping();
+
+    schedule
+        .call(runtime::stats::prune)
+        .name("prune-server-stats")
+        .hourly()
         .on_one_runner();
 }
 

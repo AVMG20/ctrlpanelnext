@@ -17,11 +17,12 @@ function label(text: string) {
                 v-if="link.url"
                 :href="link.url"
                 preserve-scroll
+                :aria-current="link.active ? 'page' : undefined"
                 :class="[
-                    'inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2.5 text-sm tabular-nums transition-colors',
+                    'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2.5 text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none',
                     link.active
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                        ? 'border-border bg-card font-semibold text-foreground'
+                        : 'border-transparent text-muted-foreground hover:bg-muted hover:text-foreground',
                 ]"
             >
                 {{ label(link.label) }}

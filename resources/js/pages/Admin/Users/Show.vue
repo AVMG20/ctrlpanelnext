@@ -62,7 +62,7 @@ function saveProfile() {
     <PageHeader :title="user.name" :description="`Customer since ${formatDateTime(user.created_at)}`" />
 
     <div class="grid gap-4 md:grid-cols-3">
-        <Card class="glow-primary gap-2">
+        <Card class="press-shadow gap-2">
             <CardHeader><CardTitle class="text-sm font-medium text-muted-foreground">Balance</CardTitle></CardHeader>
             <CardContent>
                 <p
@@ -101,12 +101,12 @@ function saveProfile() {
             </CardHeader>
             <form class="flex flex-col gap-6" @submit.prevent="saveProfile">
                 <CardContent class="flex flex-col gap-4">
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="name">Name</Label>
                         <Input id="name" v-model="profile.name" required />
                         <InputError :message="profile.errors.name" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="email">Email</Label>
                         <Input id="email" v-model="profile.email" type="email" required />
                         <InputError :message="profile.errors.email" />
@@ -148,13 +148,13 @@ function saveProfile() {
                 class="flex flex-col gap-6"
             >
                 <CardContent class="flex flex-col gap-4">
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="amount">Amount</Label>
                         <Input id="amount" name="amount" inputmode="decimal" placeholder="25 or -5.5" required />
                         <p class="text-xs text-muted-foreground">In credits, up to three decimals. Negative deducts.</p>
                         <InputError :message="errors.amount" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="reason">Reason</Label>
                         <Input id="reason" name="reason" placeholder="Bank transfer #1042" required maxlength="255" />
                         <InputError :message="errors.reason" />
@@ -177,7 +177,7 @@ function saveProfile() {
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Server</TableHead>
+                            <TableHead class="w-full">Server</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead class="text-right">Per month</TableHead>
                             <TableHead class="hidden md:table-cell">Paid until</TableHead>
@@ -214,7 +214,7 @@ function saveProfile() {
                     <TableHeader>
                         <TableRow>
                             <TableHead>Date</TableHead>
-                            <TableHead>Description</TableHead>
+                            <TableHead class="w-full">Description</TableHead>
                             <TableHead class="hidden lg:table-cell">Server</TableHead>
                             <TableHead class="text-right">Amount</TableHead>
                             <TableHead class="hidden text-right md:table-cell">Balance after</TableHead>
@@ -222,10 +222,10 @@ function saveProfile() {
                     </TableHeader>
                     <TableBody>
                         <TableRow v-for="transaction in transactions.data" :key="transaction.id">
-                            <TableCell class="whitespace-nowrap text-muted-foreground">
+                            <TableCell class="whitespace-nowrap text-muted-foreground tabular-nums">
                                 {{ formatDateTime(transaction.created_at) }}
                             </TableCell>
-                            <TableCell>{{ transaction.description }}</TableCell>
+                            <TableCell class="min-w-48 whitespace-normal">{{ transaction.description }}</TableCell>
                             <TableCell class="hidden text-muted-foreground lg:table-cell">
                                 {{ transaction.server ?? '—' }}
                             </TableCell>

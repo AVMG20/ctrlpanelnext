@@ -14,7 +14,7 @@ Consult `<docs>/inertia.md` (via `node .agents/skills/writing-laravel-rust-apps/
 | `resources/js/app.ts` | Inertia entry. `@inertiajs/vite` injects the page resolver (`./pages/**/*.vue`) and builds the SSR bundle from this file. |
 | `resources/js/pages/` | Page components: `inertia::render("Servers/Index", ..)` → `pages/Servers/Index.vue`. `Error.vue` renders error pages. |
 | `resources/js/layouts/` | `StoreLayout` (public storefront), `AuthLayout` (login/register/reset), `AppLayout` (customer dashboard, sidebar), `AdminLayout` (admin sidebar), `ServerLayout` (per-server header + tabs, nested in `AppLayout`). |
-| `resources/js/components/` | App components (`AppLogo`, `BalancePill`, `NotificationBell`, `UserMenu`, `ThemeToggle`, `EmptyState`, `PageHeader`, `ServerStatusBadge`, `ProductCard`, `PaginationLinks`, `AdminTable`, `InputError`, `SidebarNav`, `AppToaster`). |
+| `resources/js/components/` | App components (`AppLogo`, `BalancePill`, `NotificationBell`, `UserMenu`, `ThemeToggle`, `EmptyState`, `PageHeader`, `ServerStatusBadge`, `ProductCard`, `PaginationLinks`, `DataTable` (typed columns, cell slots, search, filters, sorting), `RowLink` (a row's whole-row link), `InputError`, `SidebarNav`, `AppToaster`). |
 | `resources/js/components/ui/` | shadcn-vue components (generated; see below). |
 | `resources/js/lib/` | `utils.ts` (`cn`), `credits.ts` (`formatCredits`, `formatMemory`, `formatCpu`), `navigation.ts` (`isActive`), `appearance.ts` (dark/light), `flash.ts` (flash → toast). |
 | `resources/js/types/` | `index.ts` (shared types), `inertia.d.ts` (types `usePage().props` and `flash`), `vue-shim.d.ts`. |

@@ -4,7 +4,6 @@ import {
     ArrowLeft,
     Blocks,
     Boxes,
-    Coins,
     FolderTree,
     Gamepad2,
     Gauge,
@@ -21,7 +20,6 @@ import NotificationBell from '@/components/NotificationBell.vue';
 import SidebarNav from '@/components/SidebarNav.vue';
 import UserMenu from '@/components/UserMenu.vue';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
 import {
     Sidebar,
     SidebarContent,
@@ -32,7 +30,6 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
     SidebarProvider,
-    SidebarRail,
     SidebarTrigger,
 } from '@/components/ui/sidebar';
 import type { NavItem } from '@/types';
@@ -52,8 +49,7 @@ const general: NavItem[] = [
 const infrastructure: NavItem[] = [
     { title: 'Servers', href: '/admin/servers', icon: Server },
     { title: 'Allocations', href: '/admin/allocations', icon: Network },
-    { title: 'Settings', href: '/admin/settings', icon: Settings, exact: true },
-    { title: 'Billing settings', href: '/admin/settings/billing', icon: Coins },
+    { title: 'Settings', href: '/admin/settings', icon: Settings },
 ];
 </script>
 
@@ -91,14 +87,12 @@ const infrastructure: NavItem[] = [
                     </SidebarMenuItem>
                 </SidebarMenu>
             </SidebarFooter>
-            <SidebarRail />
         </Sidebar>
         <SidebarInset>
             <header
                 class="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur"
             >
-                <SidebarTrigger class="-ml-1" />
-                <Separator orientation="vertical" class="mr-1 data-[orientation=vertical]:h-5" />
+                <SidebarTrigger class="-ml-1 md:hidden" />
                 <div class="min-w-0 flex-1 text-sm text-muted-foreground">
                     <slot name="header">Administration</slot>
                 </div>

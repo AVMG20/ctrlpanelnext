@@ -165,12 +165,12 @@ Public, no login needed.
 | STORE-5 | The quote always comes from the server. The page reloads the quote with the selection in the query string (`?options[<option id>]=<value id>&addons[<addon id>]=<quantity>`); the client never computes a price. | ✅ |
 | STORE-6 | Quote shows monthly price, hourly price, setup fee, resulting limits, and one line per plan, option, and addon. | ✅ |
 | STORE-7 | Options display as select or radio, per option. | ✅ |
-| STORE-8 | Options can also display as a toggle (two-value options). | 🚧 (product-config rework) |
+| STORE-8 | Options can also display as a toggle (two-value options). | ✅ (display comes from the template's `order_option`) |
 | STORE-9 | Addons display as a toggle (max quantity 1) or a quantity stepper, configured per product. | 🚧 (product-config rework) |
 | STORE-10 | Hidden categories and products return 404 to the public. Admins can preview them, with a visible "preview" marker. | ✅ |
 | STORE-11 | Out-of-stock products are shown as such and cannot be ordered. | ✅ (display and validation) |
 | STORE-12 | Each page sets its title and description; the store name, logo, favicon, and theme come from branding. | ✅ |
-| STORE-13 | Only options that must be decided before install are offered. No options a player can change in-game or in the panel (difficulty, game mode, max players, MOTD). | 🚧 (rule enforced by seed and convention; seed still has such options) |
+| STORE-13 | Only options that must be decided before install are offered. No options a player can change in-game or in the panel (difficulty, game mode, max players, MOTD). | ✅ (products can only offer their template's order options) |
 | STORE-14 | No RAM, CPU, or disk upsells. Addons raise only ports and backup slots. | 🚧 (seed and `AddonResource` still include memory, disk, CPU) |
 
 AC:
@@ -189,8 +189,8 @@ AC:
 |----|-------------|--------|
 | SEED-1 | `laravel db:seed` is idempotent and creates a working demo store. | ✅ |
 | SEED-2 | Five games, three tiers each: Minecraft Java, Minecraft Bedrock, Valheim, Terraria (tModLoader), Palworld. | ✅ |
-| SEED-3 | Each game has a template on a maintained community image with a correct stop command, ready pattern, port, protocol, and data path. | ✅ (verified against real containers only once the runtime merges) |
-| SEED-4 | Options per game follow STORE-13. Target set below. | 🚧 |
+| SEED-3 | Each game has a template on a maintained community image with a correct stop command, ready pattern, port, protocol, and data path. | ✅ (Minecraft: Java Edition verified on a real container; the other four not yet) |
+| SEED-4 | Options per game follow STORE-13. Target set below. | ✅ (inherited from the templates; the seed only offers Bedrock's version and Valheim's BepInEx, +0.5) |
 | SEED-5 | Addons: "Extra backup slot" and "Extra port" only. | 🚧 |
 | SEED-6 | Original generated artwork (WebP) for every game. No official logos, key art, or other third-party IP. | ✅ |
 | SEED-7 | Demo users: `admin@example.com` (1,000 credits) and `demo@example.com` (50 credits), password `password`, credited through the ledger. | ✅ |
@@ -212,15 +212,15 @@ Credits only. No payment gateways in this version.
 
 | ID | Requirement | Status |
 |----|-------------|--------|
-| CHK-1 | Checkout page for a product and selection: shows the configuration, the quote (monthly, hourly, setup fee), the amount charged now, the customer's balance, and the balance afterwards. | ⬜ (placeholder page exists) |
+| CHK-1 | Checkout page for a product and selection: shows the configuration, the quote (monthly, hourly, setup fee), the amount charged now, the customer's balance, and the balance afterwards. | ✅ |
 | CHK-2 | A guest can start checkout, register or log in, and come back to it with the selection intact (AUTH-4). | ⬜ |
-| CHK-3 | The customer names the server (default: product name). | ⬜ |
-| CHK-4 | Placing the order re-validates the selection with `Offer::resolve` and re-quotes on the server. A stale or tampered selection is rejected with 422. | ⬜ (`resolve` and `quote` are ✅) |
-| CHK-5 | Affordability is checked with `billing::can_afford`: balance ≥ setup fee + first hour + `minimum_balance_hours` of running cost. Too little gives 402 and a message stating the shortfall. | ⬜ (`can_afford` is ✅) |
-| CHK-6 | One database transaction creates the server (snapshotting limits, price, environment, configuration, image), charges the setup fee, starts billing (`billing::start`, first hour), decrements stock if limited, and assigns allocations. Any failure rolls everything back. | ⬜ |
-| CHK-7 | After commit, an install job is queued and the customer is redirected to the server's console, which shows install progress. | ⬜ |
-| CHK-8 | Double submission cannot create two servers or two charges. | ⬜ |
-| CHK-9 | If no free allocation exists for the required ports, the order fails with a clear message and nothing is charged. | ⬜ |
+| CHK-3 | The customer names the server (default: product name). | ✅ |
+| CHK-4 | Placing the order re-validates the selection with `Offer::resolve` and re-quotes on the server. A stale or tampered selection is rejected with 422. | ✅ |
+| CHK-5 | Affordability is checked with `billing::can_afford`: balance ≥ setup fee + first hour + `minimum_balance_hours` of running cost. Too little gives 402 and a message stating the shortfall. | ✅ |
+| CHK-6 | One database transaction creates the server (snapshotting limits, price, environment, configuration, image), charges the setup fee, starts billing (`billing::start`, first hour), decrements stock if limited, and assigns allocations. Any failure rolls everything back. | ✅ (stock decrements, D5) |
+| CHK-7 | After commit, an install job is queued and the customer is redirected to the server's console, which shows install progress. | ✅ |
+| CHK-8 | Double submission cannot create two servers or two charges. | ✅ (per-form order key) |
+| CHK-9 | If no free allocation exists for the required ports, the order fails with a clear message and nothing is charged. | ✅ |
 | CHK-10 | Products whose terms require consent (Minecraft EULA) show the notice at checkout. | ⬜ |
 
 AC:
@@ -249,9 +249,9 @@ The rules and worked examples are in section 7. This table tracks the features.
 | BILL-11 | Low-balance warning when runway drops below `low_balance_warning_hours`, at most once per window; reset when credits are added. | ✅ |
 | BILL-12 | Admin suspend and unsuspend (admin suspensions are not terminated by billing and do not auto-resume). | ✅ engine · ⬜ admin UI |
 | BILL-13 | Billing settings: grace period (1 to 365 days), low-balance warning window (0 to 720 hours, 0 disables), minimum balance hours (0 to 720). | ✅ |
-| BILL-14 | Billing emits `ServerSuspended`, `ServerUnsuspended`, `ServerCancelled`, `ServerTerminated`; the runtime stops, starts, or removes the container in response. | ✅ events · ⬜ listeners |
+| BILL-14 | Billing emits `ServerSuspended`, `ServerUnsuspended`, `ServerCancelled`, `ServerTerminated`; the runtime stops, starts, or removes the container in response. | ✅ (listeners in `src/listeners/billing.rs`: suspend stops, cancel and terminate remove the container, data, backups, and ports) |
 | BILL-15 | Display credits without trailing zeros (`12.5`, `8`, `0.011`), while `*_formatted` stays the single display source. | ⬜ (`Credits::formatted()` currently prints three decimals, e.g. `12.500`) |
-| BILL-16 | Setup fee charged once at purchase as its own ledger entry; not refunded on cancellation. | ⬜ (with checkout) |
+| BILL-16 | Setup fee charged once at purchase as its own ledger entry; not refunded on cancellation. | ✅ |
 | BILL-17 | Payment gateways deposit through `billing::add_credits`. | ⬜ (out of scope now; the entry point exists) |
 
 ### 5.6 Notifications (NOTIF)
@@ -282,7 +282,7 @@ AC:
 | ID | Requirement | Status |
 |----|-------------|--------|
 | DASH-1 | Dashboard: server count, active servers, balance, monthly spend. | ✅ (basic) |
-| DASH-2 | Servers overview: every server that is not being deleted, with game, plan, status, and limits; links to the server manager. | ✅ list · 🚧 live power state and usage |
+| DASH-2 | Servers overview: every server that is not being deleted, with game, plan, status, and limits; links to the server manager. | ✅ list (ended servers hidden) · 🚧 live power state and usage in the list |
 | DASH-3 | Billing page: balance, burn rate (monthly and hourly), runway and the date the balance runs out, low-balance state. | ✅ |
 | DASH-4 | Billing page: per-server cost, paid-until, and the refund a cancellation would give now. | ✅ |
 | DASH-5 | Billing page: paginated ledger (25 per page) with kind, description, amount, balance after, and server. | ✅ |
@@ -295,48 +295,48 @@ AC:
 
 Pterodactyl is the reference for scope and behaviour. Every route is under `/servers/{uuid}` and authorised with `ServerPolicy` (non-owners get 404; staff with the servers permission may enter).
 
-Runtime status: the secure Docker runtime is in progress on `t3/secure-docker-runtime` and not merged. On `main`, `src/runtime/` is an empty documented module and every server tab except the console header is a placeholder.
+Runtime status: the secure Docker runtime (`src/runtime/`) is merged and verified on a real Docker Engine (install, hardened container, ready pattern, console, commands, power, stats). The console tab works; the Files, Backups, Network, Startup, and Settings tabs are placeholders: their runtime functions exist, their HTTP routes and UI do not.
 
 | ID | Requirement | Status |
 |----|-------------|--------|
 | **Lifecycle** | | |
-| SRV-1 | Install: create the data directory, pull the allowed image, create the hardened container, run first start; status `installing` → `active`, or `install_failed` with the error kept. Runs as a queued job. | 🚧 |
-| SRV-2 | Power actions: start, stop (graceful: the template's stop command or signal, then kill after a timeout), restart, kill. | 🚧 |
-| SRV-3 | Destroy: remove the container, data, and backups; release allocations. Triggered by cancellation, termination, or admin delete. | 🚧 |
-| SRV-4 | Suspended servers cannot be started; power actions answer 409. | 🚧 |
-| SRV-5 | When Docker is unreachable, actions answer 503 "node offline", jobs retry, and no page errors (NFR-9). | 🚧 |
+| SRV-1 | Install: create the data directory, pull the allowed image, create the hardened container, run first start; status `installing` → `active`, or `install_failed` with the error kept. Runs as a queued job. | ✅ |
+| SRV-2 | Power actions: start, stop (graceful: the template's stop command or signal, then kill after a timeout), restart, kill. | ✅ |
+| SRV-3 | Destroy: remove the container, data, and backups; release allocations. Triggered by cancellation, termination, or admin delete. | ✅ (admin delete UI ⬜) |
+| SRV-4 | Suspended servers cannot be started; power actions answer 409. | ✅ |
+| SRV-5 | When Docker is unreachable, actions answer 503 "node offline", jobs retry, and no page errors (NFR-9). | ✅ |
 | **Console** | | |
-| SRV-10 | Live console: recent output on connect (150 lines), then new lines as they arrive, over server-sent events. ANSI colours rendered. | 🚧 |
-| SRV-11 | Send commands to the server's stdin. | 🚧 |
-| SRV-12 | Live stats: CPU, memory, disk, network, uptime, with a short history. | 🚧 |
-| SRV-13 | State shown as offline, starting, running, stopping; "running" is detected with the template's ready pattern. | 🚧 |
-| SRV-14 | Install output is shown in the console while the server installs. | 🚧 |
+| SRV-10 | Live console: recent output on connect (150 lines), then new lines as they arrive, over the panel's own WebSocket (`GET /servers/{uuid}/live`, no separate service). Reconnects resume after the last line received. ANSI colours rendered. | ✅ |
+| SRV-11 | Send commands to the server's stdin (over the WebSocket, or `POST /servers/{uuid}/commands`). | ✅ |
+| SRV-12 | Live stats: CPU, memory, disk, network, uptime. The page shows the last hour (sampled every 10 s, every second while the page is open); one-minute averages and peaks are kept 14 days. | ✅ |
+| SRV-13 | State shown as offline, starting, running, stopping (and node offline, installing, suspended); "running" is detected with the template's ready pattern. | ✅ |
+| SRV-14 | Install output is shown in the console while the server installs. | ✅ |
 | **Files** | | |
-| SRV-20 | Browse directories; create, rename, move, and delete files and directories. | 🚧 (runtime) · ⬜ UI |
-| SRV-21 | Edit text files in the browser (up to 4 MB). | 🚧 (runtime) · ⬜ UI |
-| SRV-22 | Upload (multiple files) and download. | 🚧 (runtime) · ⬜ UI |
-| SRV-23 | Compress a selection to an archive and extract an archive. | 🚧 (runtime) · ⬜ UI |
-| SRV-24 | All file operations are confined to the server's data directory and respect its disk limit (SEC-10 to SEC-13). | 🚧 |
+| SRV-20 | Browse directories; create, rename, move, and delete files and directories. | ✅ |
+| SRV-21 | Edit text files in the browser (up to 4 MB). | ✅ |
+| SRV-22 | Upload (multiple files) and download. | ✅ (uploads up to 512 MB per file) |
+| SRV-23 | Compress a selection to an archive and extract an archive. | ✅ |
+| SRV-24 | All file operations are confined to the server's data directory and respect its disk limit (SEC-10 to SEC-13). | ✅ |
 | **Backups** | | |
-| SRV-30 | Create a backup (gzipped tar of the data directory, stored outside it) as a queued job; statuses `pending`, `completed`, `failed`. | 🚧 (runtime) · ⬜ UI |
-| SRV-31 | The number of backups is limited to the server's `backup_limit` (plan plus addon slots). At the limit, creating is refused with a clear message. | 🚧 |
-| SRV-32 | Restore (checksum verified first; server stopped during restore), download, delete. | 🚧 (runtime) · ⬜ UI |
+| SRV-30 | Create a backup (gzipped tar of the data directory, stored outside it) as a queued job; statuses `pending`, `completed`, `failed`. | ✅ |
+| SRV-31 | The number of backups is limited to the server's `backup_limit` (plan plus addon slots). At the limit, creating is refused with a clear message. | ✅ |
+| SRV-32 | Restore (checksum verified first; server stopped during restore), download, delete. | ✅ (a server that was running starts again afterwards; while restoring, power actions, file changes, backups, and other restores answer 409; failed backups and restores keep their reason and notify the owner) |
 | **Network** | | |
-| SRV-40 | Show the server's allocations as `public_host:port` with the primary marked; copy to clipboard. | ⬜ |
-| SRV-41 | Add allocations from the pool up to `port_limit`; remove non-primary ones; change the primary. | ⬜ (`allocations::assign` 🚧) |
+| SRV-40 | Show the server's allocations as `public_host:port` with the primary marked; copy to clipboard. | ✅ |
+| SRV-41 | Add allocations from the pool up to `port_limit`; remove non-primary ones; change the primary. | ⬜ (`runtime::allocations` claims the whole `port_limit` at install) |
 | **Startup** | | |
-| SRV-50 | Show the startup configuration; edit the template variables marked `user_editable`, validated with the variable's rules. | ⬜ |
-| SRV-51 | Change install-time choices where the template allows it (version, server software, Java image from the template's image list). Applied on next start or reinstall. | ⬜ |
+| SRV-50 | Show the startup configuration; edit the template variables marked `user_editable`, validated with the variable's rules. Applied on the next start (the container is recreated on every start). | ✅ |
+| SRV-51 | Change install-time choices where the template allows it (version, server software, Java image from the template's image list). Applied on next start or reinstall. | ✅ (options per D10 reinstall with files kept) |
 | **Settings** | | |
-| SRV-60 | Rename the server. | ⬜ |
-| SRV-61 | Reinstall: wipe or keep files (explicit choice), with confirmation. | ⬜ |
-| SRV-62 | Link to cancel the server (BILL-7). | ⬜ |
+| SRV-60 | Rename the server. | ✅ |
+| SRV-61 | Reinstall: wipe or keep files (explicit choice), with confirmation. | ✅ |
+| SRV-62 | Link to cancel the server (BILL-7). | ✅ (settings tab, with the refund) |
 
 AC:
 
 - SRV-1: a failed image pull or container create leaves the server `install_failed` with a readable error, and "retry install" is available.
 - SRV-2: a stop that outlasts the timeout (default 60 s) ends with the container killed and reported as offline.
-- SRV-10: two browser tabs on the same console both receive output; closing a tab releases its stream.
+- SRV-10: two browser tabs on the same console both receive output from one Docker stream; closing the last tab releases it 30 s later.
 - SRV-24: no path input (`..`, absolute path, symlink, archive entry) reads or writes outside the data directory.
 - SRV-31: a server with `backup_limit = 3` holding three backups (any status except `failed`) refuses a fourth.
 - SRV-51: a customer can select only images listed on the server's template.
@@ -362,27 +362,27 @@ Under `/admin`, behind authentication and an access check. All admin pages are e
 | **Catalog** | | |
 | ADMIN-30 | Categories: CRUD, image, icon, visibility, rich content before and after, drag-and-drop order. | ✅ |
 | ADMIN-31 | Products: CRUD with category, template, limits, monthly price, setup fee, badge, featured, visibility, stock, rich content, sort order. | ✅ |
-| ADMIN-32 | Product options and values: per product, with name, description, kind, target variable (`env_key`), required flag, order; values with label, value, monthly surcharge, default flag, order. | ✅ |
-| ADMIN-33 | Option display kind includes toggle; addon display (toggle or stepper) set per product. | 🚧 |
+| ADMIN-32 | Product options come from the product's game template (its order options). Per product: offer an optional option or not (required ones always), which choices are sold, a monthly surcharge per choice, and the default. Shown as soon as a template is picked, on create and edit, and saved with the product form (and its draft). | ✅ |
+| ADMIN-33 | Option display kind includes toggle; addon display (toggle or stepper) set per product. | ✅ (option display comes from the template) |
 | ADMIN-34 | Addons: CRUD with resource, amount per unit, monthly price per unit, maximum quantity, active flag, products offered on. | ✅ |
 | ADMIN-35 | Addon resources limited to ports and backup slots. | 🚧 |
 | ADMIN-36 | Deleting a product that has servers keeps the servers (they hold their own snapshot). | ✅ (`servers.product_id` is nullable) |
 | **Infrastructure** | | |
-| ADMIN-40 | Game templates: CRUD (image, allowed image list, variables, stop command, ready pattern, port settings, data path, container options, notes, active flag). | 🚧 (read-only list on `main`) |
-| ADMIN-41 | Allocations: view the pool with assignment; add a port range; remove free ports. Assigned ports cannot be removed. | 🚧 (read-only list on `main`) |
+| ADMIN-40 | Game templates: CRUD (image, allowed image list, variables, stop command, ready pattern, port settings, data path, container options, notes, active flag). | ✅ (form, plus import and export of `ctrlpanel-template/1` files; the bundled games are `templates/*.json`) |
+| ADMIN-41 | Allocations: view the pool with assignment; add a port range; remove free ports. Assigned ports cannot be removed. | ✅ |
 | ADMIN-42 | Servers: list all with owner, game, status; open any server's manager; suspend, unsuspend, delete. | ⬜ (placeholder list) |
 | ADMIN-43 | Node status: Docker reachable, version, running containers, disk free. | ⬜ |
 | **Settings** | | |
 | ADMIN-50 | Billing settings (BILL-13). | ✅ |
 | ADMIN-51 | Branding: store name, logo (≤ 2 MB), icon (≤ 1 MB), favicon (≤ 512 KB), theme preset (`violet`, `emerald`, `crimson`, `amber`, `ocean`). Deliberately no more than this. | ✅ |
 | ADMIN-52 | Store content: store-wide header and footer rich text. | ✅ |
-| ADMIN-53 | Network settings (bind IP, public host, port range) and Docker settings (network name, data and backup paths, runtime limits). | ⬜ (typed settings exist; no UI) |
+| ADMIN-53 | Network settings (bind IP, public host, port range) and Docker settings (network name, data and backup paths, runtime limits). | 🚧 (bind IP and public host on the Allocations page; no Docker settings UI) |
 | ADMIN-54 | Mail settings stay in the environment (`MAIL_*`), not in the UI. | ✅ |
 
 AC:
 
 - ADMIN-12: an adjustment of `-3` on a balance of `1.000` leaves `-2.000` (admin adjustments may go negative), with one `admin_adjustment` ledger entry and one notification.
-- ADMIN-32: an option's `env_key` should name a variable on the product's template; the form says so if it does not.
+- ADMIN-32: terms for a variable that isn't an order option of the template, an unknown choice, an offered option with no sold choice, or a default that isn't sold are rejected with 422. Changing a template (import or seed) updates its products' options at once.
 - ADMIN-42: admin suspend calls `billing::suspend(.., Admin)`; the customer is refunded unused prepaid time; adding credits does not resume it.
 - ADMIN-3: a staff user without a permission gets 403 on the route and does not see the navigation entry.
 
@@ -429,7 +429,7 @@ Tables as of `main`. All have `id`; most have `created_at` / `updated_at`. Money
 |-------|---------|-------------|
 | `users` | Customers and staff. | `name`, `email` (unique), `password`, `is_admin`, `balance` (cache), `low_balance_warned_at`, `email_verified_at` |
 | `categories` | Storefront groups. | `name`, `slug`, `description`, `icon`, `image_path`, `sort_order`, `is_visible`, `content_before`, `content_after` |
-| `game_templates` | Game definitions. | `name`, `slug`, `docker_image`, `docker_images` (JSON list of allowed alternatives), `startup_command`, `stop_command`, `ready_pattern`, `variables` (JSON), `port_env`, `container_port`, `protocol` (`tcp`/`udp`/`tcp_udp`), `data_path`, `notes`, `is_active` |
+| `game_templates` | Game definitions. | `name`, `slug`, `docker_image`, `docker_images` (JSON list of allowed alternatives), `startup_command`, `stop_command`, `ready_pattern`, `variables` (JSON), `port_env`, `container_port`, `protocol` (`tcp`/`udp`/`tcp_udp`), `data_path`, `run_as_root`, `capabilities` (JSON), `read_only_rootfs`, `console_exec`, `source`, `notes`, `is_active` |
 | `products` | Plans. | `category_id`, `game_template_id`, `name`, `slug`, `short_description`, `content_before`, `content_after`, `badge`, limits columns, `price_per_month`, `setup_fee`, `is_visible`, `is_featured`, `stock` (null = unlimited), `sort_order` |
 | `product_options` | Configurable choices per product. | `product_id`, `name`, `description`, `kind` (`select`/`radio`), `env_key`, `is_required`, `sort_order` |
 | `product_option_values` | Values of an option. | `product_option_id`, `label`, `value`, `price_per_month`, `is_default`, `sort_order` |
@@ -466,7 +466,7 @@ Tables as of `main`. All have `id`; most have `created_at` / `updated_at`. Money
 | `StoreContent` | `header_html`, `footer_html` |
 | `Billing` | `grace_period_days` (7), `low_balance_warning_hours` (24), `minimum_balance_hours` (0) |
 | `Network` | `bind_ip` (`0.0.0.0`), `public_host` (`127.0.0.1`), `port_range_start` (25565), `port_range_end` (25665) |
-| `Docker` | `socket`, `network` (`ctrlpanel`), `data_path` (`storage/app/servers`), `backups_path` (`storage/app/backups`); the runtime branch adds `runtime_uid`/`runtime_gid` (1000), `pids_limit` (512), `nofile_limit` (32768), `tmpfs_mb` (256), `log_max_size_mb` (10), `log_max_files` (2), `stop_timeout_seconds` (60) |
+| `Docker` | `socket`, `network` (`ctrlpanel`), `data_path` (`storage/app/servers`), `backups_path` (`storage/app/backups`); `runtime_uid`/`runtime_gid` (1000), `pids_limit` (512), `nofile_limit` (32768), `tmpfs_mb` (256), `log_max_size_mb` (10), `log_max_files` (2), `stop_timeout_seconds` (60) |
 
 **Invariants**
 
@@ -480,7 +480,7 @@ Tables as of `main`. All have `id`; most have `created_at` / `updated_at`. Money
 | I6 | Power state is never stored. |
 | I7 | Servers are addressed by `uuid` in URLs; sequential IDs are never exposed to customers. |
 
-**Planned schema changes:** staff roles and permissions (section 10); option kind `toggle` and per-product addon display; `game_templates` container options and `servers.install_error` (runtime branch).
+**Planned schema changes:** staff roles and permissions (section 10); option kind `toggle` and per-product addon display.
 
 ---
 
@@ -565,33 +565,33 @@ Displayed hourly price: 0.010.
 
 ## 8. Security requirements
 
-Statuses marked 🚧 are implemented on the runtime branch and not yet on `main`. `docs/security.md` (to be added with the runtime) holds the operator-facing explanation of each control; this section holds the requirements.
+`docs/security.md` holds the operator-facing explanation of each control; this section holds the requirements. Container settings were verified on a real container with `cargo test --test docker_integration -- --ignored`.
 
 ### 8.1 Container isolation
 
 | ID | Requirement | Status |
 |----|-------------|--------|
-| SEC-1 | Drop all capabilities (`cap-drop=ALL`). A template may add back named capabilities only from a fixed allowlist, set by an admin. | 🚧 |
-| SEC-2 | `no-new-privileges` on every container. Never `privileged`. | 🚧 |
-| SEC-3 | Run as an unprivileged user (`runtime_uid:runtime_gid`, default 1000:1000). Running as root is a per-template exception an admin must set explicitly. | 🚧 |
-| SEC-4 | Hard limits on every container: memory, memory + swap, CPU, PIDs (default 512), open files, log size. | 🚧 |
-| SEC-5 | Disk limits: the data directory is measured; starts and writes over the limit are refused, and servers that grow past it are stopped. Kernel-enforced quotas (XFS project quotas) are documented as the stronger option. | 🚧 |
-| SEC-6 | A dedicated bridge network with inter-container communication disabled. Containers reach the internet, not each other and not the panel's internal services. | 🚧 |
-| SEC-7 | Only the server's assigned allocations are published. No host networking, no host PID or IPC namespace. | 🚧 |
-| SEC-8 | The Docker socket is never mounted into a game container. The only mount is the server's own data directory (plus a size-limited tmpfs for `/tmp`). | 🚧 |
-| SEC-9 | Image allowlist: a server runs only its template's image or one from the template's `docker_images` list. Customers cannot enter an image name. | 🚧 |
-| SEC-9a | Read-only root filesystem where the template's image supports it. | 🚧 |
+| SEC-1 | Drop all capabilities (`cap-drop=ALL`). A template may add back named capabilities only from a fixed allowlist, set by an admin. | ✅ |
+| SEC-2 | `no-new-privileges` on every container. Never `privileged`. | ✅ |
+| SEC-3 | Run as an unprivileged user (`runtime_uid:runtime_gid`, default 1000:1000). Running as root is a per-template exception an admin must set explicitly. | ✅ |
+| SEC-4 | Hard limits on every container: memory, memory + swap, CPU, PIDs (default 512), open files, log size. | ✅ |
+| SEC-5 | Disk limits: the data directory is measured; starts and writes over the limit are refused, and servers that grow past it are stopped. Kernel-enforced quotas (XFS project quotas) are documented as the stronger option. | ✅ |
+| SEC-6 | A dedicated bridge network with inter-container communication disabled. Containers reach the internet, not each other and not the panel's internal services. | ✅ |
+| SEC-7 | Only the server's assigned allocations are published. No host networking, no host PID or IPC namespace. | ✅ |
+| SEC-8 | The Docker socket is never mounted into a game container. The only mount is the server's own data directory (plus a size-limited tmpfs for `/tmp`). | ✅ |
+| SEC-9 | Image allowlist: a server runs only its template's image or one from the template's `docker_images` list. Customers cannot enter an image name. | ✅ |
+| SEC-9a | Read-only root filesystem where the template's image supports it. | ✅ |
 | SEC-9b | Customers cannot change the startup command. Variables they edit are passed as environment values, never interpolated into a shell command by the panel. | ⬜ |
 
 ### 8.2 Files and backups
 
 | ID | Requirement | Status |
 |----|-------------|--------|
-| SEC-10 | Path traversal protection: every file operation resolves relative to the server's data directory through a capability-based directory handle; `..`, absolute paths, and symlinks pointing outside are refused. | 🚧 |
-| SEC-11 | Symlinks created by the game while running cannot be used to escape (checked at use, not only at creation). | 🚧 |
-| SEC-12 | Archive extraction rejects entries that escape the destination (zip slip), absolute paths, device files, and links pointing outside; it enforces the disk limit while extracting (archive bombs). | 🚧 |
-| SEC-13 | Upload size limits and an editor size limit (4 MB). | 🚧 |
-| SEC-14 | Backups are stored outside the data directory, have a SHA-256 checksum verified before restore, and are downloadable only by the server's owner or permitted staff. | 🚧 |
+| SEC-10 | Path traversal protection: every file operation resolves relative to the server's data directory through a capability-based directory handle; `..`, absolute paths, and symlinks pointing outside are refused. | ✅ |
+| SEC-11 | Symlinks created by the game while running cannot be used to escape (checked at use, not only at creation). | ✅ |
+| SEC-12 | Archive extraction rejects entries that escape the destination (zip slip), absolute paths, device files, and links pointing outside; it enforces the disk limit while extracting (archive bombs). | ✅ |
+| SEC-13 | Upload size limits and an editor size limit (4 MB). | ✅ |
+| SEC-14 | Backups are stored outside the data directory, have a SHA-256 checksum verified before restore, and are downloadable only by the server's owner or permitted staff. | ✅ |
 | SEC-15 | File and backup downloads are streamed with `Content-Disposition: attachment` and never rendered inline. | ⬜ |
 
 ### 8.3 Application
@@ -604,21 +604,21 @@ Statuses marked 🚧 are implemented on the runtime branch and not yet on `main`
 | SEC-23 | All input is validated with typed request structs; authorisation is declared on the input. | ✅ |
 | SEC-24 | CSRF protection on every state-changing request; session cookies `HttpOnly`, `SameSite`, and `Secure` in production. | ✅ (framework defaults; verify in the final audit) |
 | SEC-25 | Passwords are hashed (bcrypt, 12 rounds). Never logged or serialised. | ✅ |
-| SEC-26 | Rate limiting on auth routes, checkout, console commands, power actions, and file uploads. | ⬜ |
+| SEC-26 | Rate limiting on auth routes, checkout, console commands, power actions, and file uploads. | 🚧 (checkout, console commands, and power actions are throttled) |
 | SEC-27 | Uploaded branding and catalog images are validated as images, size-limited, and stored under generated names. | ✅ |
 | SEC-28 | Prices are never taken from the client. Checkout re-quotes on the server. | ✅ (quote) / ⬜ (checkout) |
 | SEC-29 | Money operations are atomic and safe under concurrency (R19). | ✅ |
 | SEC-30 | Secrets (app key, mail credentials) live in the environment, not the database or the repository. Template variables that hold passwords are not shown to staff without the servers permission. | ✅ / ⬜ |
 | SEC-31 | An audit log of admin actions (credit adjustments, suspensions, deletions, permission changes). The ledger already records the first. | ⬜ (see Q13) |
-| SEC-32 | Console output and file names are rendered as text; ANSI is parsed to styled spans, never to HTML. | 🚧 |
+| SEC-32 | Console output and file names are rendered as text; ANSI is parsed to styled spans, never to HTML. | ✅ |
 | SEC-33 | SQL only through the query builder or parameterised `db::query!`; sort and filter keys are allow-listed (TABLE AC). | ✅ / ⬜ |
 
 ### 8.4 Host
 
 | ID | Requirement | Status |
 |----|-------------|--------|
-| SEC-40 | The panel process is the only Docker client. Document that access to the Docker socket equals root on the host, and how to run the panel with least privilege (rootless Docker or a socket proxy as options). | 🚧 |
-| SEC-41 | Document recommended host hardening: firewall limited to the allocation range and the panel port, separate disk or quota for server data, user namespace remapping. | 🚧 |
+| SEC-40 | The panel process is the only Docker client. Document that access to the Docker socket equals root on the host, and how to run the panel with least privilege (rootless Docker or a socket proxy as options). | ✅ |
+| SEC-41 | Document recommended host hardening: firewall limited to the allocation range and the panel port, separate disk or quota for server data, user namespace remapping. | ✅ |
 
 ---
 
@@ -708,7 +708,7 @@ Work is done by parallel agents on branches (worktrees) and merged to `main` by 
 | 0 | Scaffold: Laravel for Rust starter, switch React → Vue 3 + shadcn-vue, domain foundation (models, migrations, settings, layouts), docs, PostgreSQL in CI. | Opus | ✅ |
 | 1a | Billing engine: ledger, pricing, prepaid hourly engine, billing run, billing page with cancellation, notifications inbox, admin users + credits + billing settings. | Wave 1 agent | ✅ merged (`c43384f`) |
 | 1b | Catalog admin and storefront: categories, products, options, addons, branding, store content, rich text, server-quoted configurator, demo artwork. | Wave 1 agent | ✅ merged (`bb5ddfc`) |
-| 1c | Secure Docker runtime: hardened containers, lifecycle jobs, console stream, files, backups, allocations, disk limits, game template and allocation admin, `docs/security.md`. | Wave 1 agent | 🚧 (`t3/secure-docker-runtime`) |
+| 1c | Secure Docker runtime: hardened containers, lifecycle jobs, console stream, files, backups, allocations, disk limits, game template and allocation admin, `docs/security.md`. | Wave 1 agent | ✅ merged (with checkout and the billing ↔ runtime listeners from 4a) |
 | 2 | Product-config rework: install-time-only options, toggle display, per-product addon display, no RAM/disk upsells, seed cleanup (STORE-8, -9, -13, -14; SEED-4, -5). | Agent | 🚧 |
 | 3 | Audit 1: bugs, code quality, test quality, purposeless features. | Opus | ⬜ |
 | 4a | Checkout, customer dashboard, account settings, billing ↔ runtime event wiring (CHK, DASH, BILL-14, NOTIF-9 to -11). | Wave 2 agent | ⬜ |

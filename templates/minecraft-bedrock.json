@@ -1,0 +1,88 @@
+{
+    "$schema": "./schema/v1.json",
+    "format": "ctrlpanel-template/1",
+    "slug": "minecraft-bedrock",
+    "name": "Minecraft: Bedrock Edition",
+    "description": "The official Bedrock dedicated server on the itzg/minecraft-bedrock-server image, for phones, consoles, and Windows players.",
+    "notes": "Customers accept the Minecraft EULA when they order, so EULA is always TRUE. Bedrock is native code, so it takes no memory setting.",
+    "source": "https://github.com/itzg/docker-minecraft-bedrock-server",
+    "image": "itzg/minecraft-bedrock-server:latest",
+    "stop": { "command": "stop" },
+    "ready_pattern": "Server started\\.",
+    "port": { "container": 19132, "protocol": "udp", "env": "SERVER_PORT" },
+    "data_path": "/data",
+    "variables": [
+        {
+            "key": "EULA",
+            "label": "Minecraft EULA",
+            "description": "Accepted on the customer's behalf at checkout.",
+            "default": "TRUE",
+            "choices": [{ "value": "TRUE", "label": "Accepted" }]
+        },
+        {
+            "key": "VERSION",
+            "label": "Bedrock version",
+            "default": "LATEST",
+            "choices": [
+                { "value": "LATEST", "label": "Latest release" },
+                { "value": "PREVIEW", "label": "Preview" }
+            ],
+            "editable": true,
+            "order_option": {
+                "required": false,
+                "display": "radio",
+                "hint": "Preview servers only accept players on the preview version of the game."
+            }
+        },
+        {
+            "key": "SERVER_NAME",
+            "label": "Server name",
+            "description": "Shown in the server list.",
+            "default": "{{server_name}}",
+            "rules": "required|max:64",
+            "editable": true
+        },
+        {
+            "key": "GAMEMODE",
+            "label": "Game mode",
+            "default": "survival",
+            "choices": [
+                { "value": "survival", "label": "Survival" },
+                { "value": "creative", "label": "Creative" },
+                { "value": "adventure", "label": "Adventure" }
+            ],
+            "editable": true
+        },
+        {
+            "key": "DIFFICULTY",
+            "label": "Difficulty",
+            "default": "normal",
+            "choices": [
+                { "value": "peaceful", "label": "Peaceful" },
+                { "value": "easy", "label": "Easy" },
+                { "value": "normal", "label": "Normal" },
+                { "value": "hard", "label": "Hard" }
+            ],
+            "editable": true
+        },
+        {
+            "key": "MAX_PLAYERS",
+            "label": "Max players",
+            "description": "How many players may be online at once.",
+            "default": "10",
+            "rules": "required|integer|between:1,100",
+            "editable": true
+        },
+        {
+            "key": "ALLOW_CHEATS",
+            "label": "Allow cheats",
+            "description": "Let operators use commands.",
+            "default": "false",
+            "choices": [
+                { "value": "false", "label": "Off" },
+                { "value": "true", "label": "On" }
+            ],
+            "editable": true
+        }
+    ]
+}

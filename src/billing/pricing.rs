@@ -77,6 +77,8 @@ impl Configuration {
 pub enum PricingError {
     #[error("That choice doesn't belong to this product.")]
     ForeignOption,
+    #[error("That choice for {option} isn't sold with this product.")]
+    NotSold { option: String },
     #[error("The {addon} addon isn't available.")]
     AddonUnavailable { addon: String },
     #[error("At most {max} of the {addon} addon may be added.")]
@@ -97,6 +99,12 @@ pub fn quote(
     for choice in options {
         if choice.option.product_id != product.id || choice.value.product_option_id != choice.option.id {
             return Err(PricingError::ForeignOption);
+        }
+
+        if !choice.option.is_offered || !choice.value.is_offered {
+            return Err(PricingError::NotSold {
+                option: choice.option.name.clone(),
+            });
         }
 
         monthly += choice.value.price_per_month;

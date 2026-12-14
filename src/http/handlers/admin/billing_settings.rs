@@ -17,7 +17,7 @@ pub struct BillingSettings {
     pub minimum_balance_hours: u32,
 }
 
-pub async fn show() -> laravel::Result<Page> {
+pub async fn edit() -> laravel::Result<Page> {
     let settings = Setting::get::<Billing>().await?;
 
     Ok(inertia::render("Admin/Settings/Billing", props! { settings }))

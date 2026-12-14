@@ -1,11 +1,11 @@
 use laravel::head::Head;
 use laravel::prelude::*;
-
 use laravel::routing::{Action, resource};
 
 use crate::http::handlers::admin::{
-    addons, allocations, billing_settings, branding, categories, category_order, credit_adjustments, dashboard,
-    game_templates, product_option_values, product_options, products, servers, settings, store_content, users,
+    addons, allocations, billing_settings, branding, categories, category_drafts, category_order, credit_adjustments,
+    dashboard, game_template_exports, game_template_imports, game_template_previews, game_templates, product_copies,
+    product_drafts, products, servers, settings, store_content, users,
 };
 
 /// Routes under `/admin`, already behind `Authenticate` and `ensure_admin`.
@@ -24,38 +24,35 @@ pub fn routes(route: &mut Router) {
             resource!(categories)
                 .except([Action::Show])
                 .with_head(Head::new().title("Categories"));
+            route.get("/categories/{category}/draft", category_drafts::show);
+            route.put("/categories/{category}/draft", category_drafts::update);
+            route.delete("/categories/{category}/draft", category_drafts::destroy);
             resource!(products)
                 .except([Action::Show])
                 .with_head(Head::new().title("Products"));
-            route.post("/products/{product}/options", product_options::store);
-            route.put("/product-options/{product_option}", product_options::update);
-            route.delete("/product-options/{product_option}", product_options::destroy);
-            route.post("/product-options/{product_option}/values", product_option_values::store);
-            route.put(
-                "/product-option-values/{product_option_value}",
-                product_option_values::update,
-            );
-            route.delete(
-                "/product-option-values/{product_option_value}",
-                product_option_values::destroy,
-            );
+            route.post("/products/{product}/copies", product_copies::store);
+            route.get("/products/{product}/draft", product_drafts::show);
+            route.put("/products/{product}/draft", product_drafts::update);
+            route.delete("/products/{product}/draft", product_drafts::destroy);
             resource!(addons)
                 .except([Action::Show])
                 .with_head(Head::new().title("Addons"));
-            route
-                .get("/game-templates", game_templates::index)
+            resource!(game_templates)
+                .except([Action::Show])
                 .with_head(Head::new().title("Game templates"));
+            route.get("/game-templates/{game_template}/export", game_template_exports::show);
+            route.post("/game-template-previews", game_template_previews::store);
+            route.post("/game-template-imports", game_template_imports::store);
             route
                 .get("/servers", servers::index)
                 .with_head(Head::new().title("Servers"));
-            route
-                .get("/allocations", allocations::index)
-                .with_head(Head::new().title("Allocations"));
+            resource!(allocations::{index, store, destroy}).with_head(Head::new().title("Allocations"));
+            route.put("/allocations/network", allocations::network::update);
             route
                 .get("/settings", settings::index)
                 .with_head(Head::new().title("Settings"));
             route
-                .get("/settings/billing", billing_settings::show)
+                .get("/settings/billing", billing_settings::edit)
                 .with_head(Head::new().title("Billing settings"));
             route.put("/settings/billing", billing_settings::update);
             route

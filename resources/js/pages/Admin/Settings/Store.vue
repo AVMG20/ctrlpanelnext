@@ -40,7 +40,7 @@ function submit() {
                 <CardTitle>Header</CardTitle>
                 <CardDescription>Shown below the navigation, such as a sale or maintenance notice.</CardDescription>
             </CardHeader>
-            <CardContent class="grid gap-2">
+            <CardContent class="grid content-start gap-2">
                 <Label for="header_html" class="sr-only">Header</Label>
                 <RichTextEditor id="header_html" v-model="form.header_html" placeholder="Spring sale: 20% off…" />
                 <InputError :message="form.errors.header_html" />
@@ -51,7 +51,7 @@ function submit() {
                 <CardTitle>Footer</CardTitle>
                 <CardDescription>Shown above the page footer, such as support hours or legal links.</CardDescription>
             </CardHeader>
-            <CardContent class="grid gap-2">
+            <CardContent class="grid content-start gap-2">
                 <Label for="footer_html" class="sr-only">Footer</Label>
                 <RichTextEditor id="footer_html" v-model="form.footer_html" />
                 <InputError :message="form.errors.footer_html" />

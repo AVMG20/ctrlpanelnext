@@ -1,0 +1,104 @@
+{
+    "$schema": "./schema/v1.json",
+    "format": "ctrlpanel-template/1",
+    "slug": "terraria-tmodloader",
+    "name": "Terraria (tModLoader)",
+    "description": "Terraria with tModLoader on the jacobsmile/tmodloader1.4 image. Runs vanilla worlds too.",
+    "notes": "tModLoader listens on 7777 inside the container, so the primary port maps to it. The game runs in tmux, so console commands go through the image's `inject` program, and it saves and exits cleanly on SIGTERM. The image writes its config under /terraria-server as root, so it runs as root with only file capabilities.",
+    "source": "https://github.com/JACOBSMILE/tmodloader1.4#environment-variables",
+    "image": "jacobsmile/tmodloader1.4:latest",
+    "stop": { "signal": "SIGTERM" },
+    "ready_pattern": "Server started",
+    "console": { "exec": "inject" },
+    "port": { "container": 7777, "protocol": "tcp" },
+    "data_path": "/data",
+    "container": {
+        "run_as_root": true,
+        "capabilities": ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+    },
+    "variables": [
+        {
+            "key": "TMOD_WORLDNAME",
+            "label": "World name",
+            "description": "The world to load or create.",
+            "default": "World",
+            "rules": "required|alpha_dash|max:32",
+            "editable": true
+        },
+        {
+            "key": "TMOD_WORLDSIZE",
+            "label": "World size",
+            "description": "Only used when the world is created.",
+            "default": "2",
+            "choices": [
+                { "value": "1", "label": "Small" },
+                { "value": "2", "label": "Medium" },
+                { "value": "3", "label": "Large" }
+            ],
+            "order_option": {
+                "required": true,
+                "display": "radio",
+                "hint": "Large worlds take longer to generate and use more memory."
+            }
+        },
+        {
+            "key": "TMOD_DIFFICULTY",
+            "label": "Difficulty",
+            "description": "Only used when the world is created.",
+            "default": "0",
+            "choices": [
+                { "value": "0", "label": "Classic" },
+                { "value": "1", "label": "Expert" },
+                { "value": "2", "label": "Master" },
+                { "value": "3", "label": "Journey" }
+            ],
+            "order_option": {
+                "required": false,
+                "display": "select",
+                "label": "World difficulty",
+                "hint": "Set when the world is created and can't be changed afterwards."
+            }
+        },
+        {
+            "key": "TMOD_MAXPLAYERS",
+            "label": "Max players",
+            "description": "How many players may join.",
+            "default": "8",
+            "rules": "required|integer|between:1,255",
+            "editable": true
+        },
+        {
+            "key": "TMOD_PASS",
+            "label": "Server password",
+            "description": "Leave empty for an open server.",
+            "default": "",
+            "rules": "max:32",
+            "editable": true,
+            "secret": true
+        },
+        {
+            "key": "TMOD_MOTD",
+            "label": "Message of the day",
+            "description": "Shown to players when they join.",
+            "default": "Welcome!",
+            "rules": "max:120",
+            "editable": true
+        },
+        {
+            "key": "TMOD_ENABLEDMODS",
+            "label": "Workshop mods",
+            "description": "Comma-separated Steam Workshop IDs to enable.",
+            "default": "",
+            "rules": "max:1000|regex:/^[0-9,]*$/",
+            "editable": true
+        },
+        {
+            "key": "TMOD_AUTODOWNLOAD",
+            "label": "Workshop downloads",
+            "description": "Comma-separated Steam Workshop IDs to download.",
+            "default": "",
+            "rules": "max:1000|regex:/^[0-9,]*$/",
+            "editable": true
+        }
+    ]
+}

@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 
 use crate::billing::Credits;
-use crate::http::handlers::store::{self, ProductCard};
+use crate::http::handlers::store::{self, DraftPreview, ProductCard};
 use crate::models::{
     AddonDisplay, AddonResource, Category, OfferedAddon, OptionKind, Product, ProductOption, Setting, User,
 };
@@ -21,11 +21,23 @@ pub async fn show(
     Query(selection): Query<Selection>,
 ) -> laravel::Result<Page> {
     let offer = Offer::load(product).await?;
+
+    laravel::abort_if(!offer.is_listed() && !store::is_previewer(&auth).await?, 404)?;
+
+    page(offer, category, &selection, None).await
+}
+
+/// The configurator page, for customers or, with a [`DraftPreview`], for the admin editing the
+/// product. Products customers can't see are shown to admins as a preview.
+pub async fn page(
+    offer: Offer,
+    category: Category,
+    selection: &Selection,
+    draft_preview: Option<DraftPreview>,
+) -> laravel::Result<Page> {
     let is_preview = !offer.is_listed();
 
-    laravel::abort_if(is_preview && !store::is_previewer(&auth).await?, 404)?;
-
-    let (configured, selection_error) = match offer.configure(&selection) {
+    let (configured, selection_error) = match offer.configure(selection) {
         Ok(configured) => (Some(configured), None),
         Err(error) => (offer.configure(&Selection::default()).ok(), Some(error.to_string())),
     };
@@ -52,6 +64,7 @@ pub async fn show(
             selection_error,
             quote,
             is_preview,
+            draft_preview,
         },
     ))
 }
@@ -80,8 +93,6 @@ impl CategoryCrumb {
 struct ProductPage {
     #[serde(flatten)]
     card: ProductCard,
-    content_before: Option<String>,
-    content_after: Option<String>,
     setup_fee: Credits,
     setup_fee_formatted: String,
     swap_mb: u32,
@@ -95,8 +106,6 @@ impl ProductPage {
 
         Self {
             card: ProductCard::new(product, &offer.category),
-            content_before: product.content_before.clone(),
-            content_after: product.content_after.clone(),
             setup_fee: product.setup_fee,
             setup_fee_formatted: product.setup_fee.formatted(),
             swap_mb: product.limits.swap_mb,
@@ -106,6 +115,7 @@ impl ProductPage {
     }
 }
 
+/// An option the product offers, with the choices it sells.
 #[derive(Serialize)]
 struct OptionPage {
     id: u64,
@@ -113,7 +123,6 @@ struct OptionPage {
     description: Option<String>,
     #[serde(rename = "type")]
     kind: OptionKind,
-    required: bool,
     values: Vec<OptionValuePage>,
 }
 
@@ -124,10 +133,8 @@ impl From<&ProductOption> for OptionPage {
             name: option.name.clone(),
             description: option.description.clone(),
             kind: option.kind,
-            required: option.is_required,
             values: option
-                .values
-                .iter()
+                .sold_values()
                 .map(|value| OptionValuePage {
                     id: value.id,
                     label: value.label.clone(),

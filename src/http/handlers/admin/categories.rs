@@ -112,7 +112,11 @@ pub async fn edit(mut category: Category) -> laravel::Result<Page> {
 
     Ok(inertia::render(
         "Admin/Categories/Form",
-        props! { category => CategoryRow::new(&category).await? },
+        props! {
+            category => CategoryRow::new(&category).await?,
+            draft => category.draft.clone(),
+            draft_saved_at => category.draft_saved_at,
+        },
     ))
 }
 
@@ -126,7 +130,13 @@ pub async fn update(mut category: Category, Valid(form): Valid<CategoryForm>) ->
     )
     .await?;
 
-    update!(category { image_path, ..form }).await?;
+    update!(category {
+        image_path,
+        draft: None,
+        draft_saved_at: None,
+        ..form
+    })
+    .await?;
 
     inertia::flash("success", format!("{} was saved.", category.name))?;
 

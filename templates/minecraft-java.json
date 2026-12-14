@@ -1,0 +1,121 @@
+{
+    "$schema": "./schema/v1.json",
+    "format": "ctrlpanel-template/1",
+    "slug": "minecraft-java",
+    "name": "Minecraft: Java Edition",
+    "description": "Paper, Purpur, Spigot, Fabric, Forge, or vanilla Minecraft on the itzg/minecraft-server image.",
+    "notes": "Customers accept the Minecraft EULA (https://aka.ms/MinecraftEULA) when they order, so EULA is always TRUE.",
+    "source": "https://docker-minecraft-server.readthedocs.io/en/latest/variables/",
+    "image": "itzg/minecraft-server:latest",
+    "images": [
+        { "label": "Java 21 (Minecraft 1.20.5 and newer)", "image": "itzg/minecraft-server:java21" },
+        { "label": "Java 17 (Minecraft 1.17 to 1.20.4)", "image": "itzg/minecraft-server:java17" },
+        { "label": "Java 8 (Minecraft 1.16 and older, classic modpacks)", "image": "itzg/minecraft-server:java8" }
+    ],
+    "stop": { "command": "stop" },
+    "ready_pattern": "Done \\([0-9.]+s\\)! For help, type \"help\"",
+    "port": { "container": 25565, "protocol": "tcp", "env": "SERVER_PORT" },
+    "data_path": "/data",
+    "container": { "read_only_rootfs": true },
+    "variables": [
+        {
+            "key": "EULA",
+            "label": "Minecraft EULA",
+            "description": "Accepted on the customer's behalf at checkout.",
+            "default": "TRUE",
+            "choices": [{ "value": "TRUE", "label": "Accepted" }]
+        },
+        {
+            "key": "TYPE",
+            "label": "Server software",
+            "description": "The server implementation to download and run.",
+            "default": "PAPER",
+            "choices": [
+                { "value": "PAPER", "label": "Paper" },
+                { "value": "PURPUR", "label": "Purpur" },
+                { "value": "SPIGOT", "label": "Spigot" },
+                { "value": "VANILLA", "label": "Vanilla" },
+                { "value": "FABRIC", "label": "Fabric" },
+                { "value": "FORGE", "label": "Forge" }
+            ],
+            "order_option": {
+                "required": true,
+                "display": "radio",
+                "hint": "Paper is a fast, plugin-friendly choice for most servers."
+            }
+        },
+        {
+            "key": "VERSION",
+            "label": "Minecraft version",
+            "description": "The game version to run.",
+            "default": "LATEST",
+            "choices": [
+                { "value": "LATEST", "label": "Latest release" },
+                { "value": "1.21.4", "label": "1.21.4" },
+                { "value": "1.20.6", "label": "1.20.6" },
+                { "value": "1.20.1", "label": "1.20.1" },
+                { "value": "1.19.4", "label": "1.19.4" },
+                { "value": "1.18.2", "label": "1.18.2" },
+                { "value": "1.16.5", "label": "1.16.5" },
+                { "value": "1.12.2", "label": "1.12.2" }
+            ],
+            "editable": true,
+            "order_option": {
+                "required": true,
+                "display": "select",
+                "hint": "You can change the version later from the Startup tab."
+            }
+        },
+        {
+            "key": "MEMORY",
+            "label": "Java heap",
+            "description": "Derived from the server's memory, leaving headroom for the JVM.",
+            "default": "{{heap_mb}}M"
+        },
+        {
+            "key": "MOTD",
+            "label": "Message of the day",
+            "description": "Shown in the multiplayer server list.",
+            "default": "A Minecraft server",
+            "rules": "max:120",
+            "editable": true
+        },
+        {
+            "key": "DIFFICULTY",
+            "label": "Difficulty",
+            "default": "normal",
+            "choices": [
+                { "value": "peaceful", "label": "Peaceful" },
+                { "value": "easy", "label": "Easy" },
+                { "value": "normal", "label": "Normal" },
+                { "value": "hard", "label": "Hard" }
+            ],
+            "editable": true
+        },
+        {
+            "key": "MAX_PLAYERS",
+            "label": "Max players",
+            "description": "How many players may be online at once.",
+            "default": "20",
+            "rules": "required|integer|between:1,500",
+            "editable": true
+        },
+        {
+            "key": "ONLINE_MODE",
+            "label": "Online mode",
+            "description": "Verify players with Mojang. Disable only behind a proxy.",
+            "default": "TRUE",
+            "choices": [
+                { "value": "TRUE", "label": "On" },
+                { "value": "FALSE", "label": "Off" }
+            ],
+            "editable": true
+        },
+        {
+            "key": "ENABLE_ROLLING_LOGS",
+            "label": "Rolling logs",
+            "description": "Compress and rotate old logs.",
+            "default": "true"
+        }
+    ]
+}

@@ -4,8 +4,10 @@
 
 mod billing;
 mod database;
+mod servers;
 
 pub use billing::{
     BillingMail, CreditsAdjusted, LowBalanceWarning, ServerSuspendedNotice, ServerTerminatedNotice, TerminationWarning,
 };
 pub use database::{Database, DatabaseMessage};
+pub use servers::{BackupFailedNotice, RestoreFailedNotice};

@@ -15,28 +15,41 @@ defineProps<{ status?: string | null }>();
 </script>
 
 <template>
-    <div class="mb-6 text-center">
-        <h1 class="text-xl font-semibold">Reset your password</h1>
-        <p class="mt-1 text-sm text-muted-foreground">We'll email you a link to choose a new one.</p>
+    <div class="mb-8">
+        <h1 class="display-line text-3xl sm:text-4xl">Reset your password</h1>
+        <p class="mt-3 text-muted-foreground">We’ll email you a link to choose a new one.</p>
     </div>
 
-    <Alert v-if="status" class="mb-4 border-success/30 bg-success/10">
+    <Alert v-if="status" class="mb-4 border-2 border-success bg-card">
         <AlertDescription class="text-success">{{ status }}</AlertDescription>
     </Alert>
 
     <Form v-slot="{ errors, processing }" action="/forgot-password" method="post" class="flex flex-col gap-4">
-        <div class="grid gap-2">
+        <div class="grid content-start gap-2">
             <Label for="email">Email</Label>
-            <Input id="email" name="email" type="email" autocomplete="username" required autofocus />
+            <Input
+                class="h-12 rounded-sm border-2 border-muted-foreground text-base"
+                id="email"
+                name="email"
+                type="email"
+                autocomplete="username"
+                required
+                autofocus
+            />
             <InputError :message="errors.email" />
         </div>
-        <Button type="submit" class="w-full" :disabled="processing">
+        <Button type="submit" variant="press" size="xl" class="mt-2 w-full" :disabled="processing">
             <LoaderCircle v-if="processing" class="animate-spin" />
             Email reset link
         </Button>
     </Form>
 
-    <p class="mt-6 text-center text-sm text-muted-foreground">
-        Remembered it? <Link href="/login" class="font-medium text-primary hover:underline">Back to login</Link>
+    <p class="mt-8 text-sm text-muted-foreground">
+        Remembered it?
+        <Link
+            href="/login"
+            class="font-bold text-foreground underline decoration-answer decoration-2 underline-offset-4"
+            >Back to login</Link
+        >
     </p>
 </template>

@@ -1,5 +1,6 @@
 use laravel::config::mail::MailerConfig;
 use laravel::foundation::ApplicationBuilder;
+use laravel::prelude::*;
 use laravel::{Application, inertia, model};
 
 use crate::billing::ledger::InsufficientCredits;
@@ -8,6 +9,7 @@ use crate::config::mail::Smtp;
 use crate::http::middleware::HandleInertiaRequests;
 use crate::models::User;
 use crate::routes;
+use crate::runtime;
 use crate::store::SelectionError;
 use crate::support::smtp::SmtpTransport;
 
@@ -40,6 +42,13 @@ pub fn configure() -> ApplicationBuilder {
                 .api(routes::api::routes)
                 .channels(routes::channels::routes)
                 .health("/up");
+        })
+        .with_ticks(|ticks, _| {
+            // Watched servers are sampled every second by their live task instead (`runtime::live`)...
+            ticks
+                .every(10.seconds(), runtime::stats::sample)
+                .name("sample-server-stats")
+                .when(|host| host.is_server());
         })
         .with_middleware(|middleware, _| {
             middleware.web(|web| {

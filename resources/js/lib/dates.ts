@@ -3,6 +3,11 @@ export function formatDateTime(value: string): string {
     return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
+/** Formats an RFC 3339 timestamp as a date only, like "Dec 9, 2026". */
+export function formatDate(value: string): string {
+    return new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' });
+}
+
 /** A compact relative time such as "5m ago" or "in 3h". */
 export function formatRelative(value: string, now: number = Date.now()): string {
     const seconds = Math.round((new Date(value).getTime() - now) / 1000);

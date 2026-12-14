@@ -14,7 +14,7 @@ const label = computed(() => `Balance: ${user.value?.balance_formatted} credits`
         href="/billing"
         :aria-label="label"
         :title="label"
-        class="inline-flex h-8 items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 text-sm font-medium text-foreground tabular-nums transition-colors hover:bg-primary/15"
+        class="inline-flex h-8 items-center gap-1.5 rounded-sm border-2 px-3 text-sm font-bold text-foreground tabular-nums transition-colors hover:border-foreground"
     >
         <Coins class="size-4 text-primary" aria-hidden="true" />
         <span>{{ user.balance_formatted }}</span>

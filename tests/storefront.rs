@@ -133,6 +133,39 @@ async fn an_invalid_selection_falls_back_to_the_defaults(app: Application) -> la
 }
 
 #[laravel::test]
+async fn the_configurator_offers_only_the_choices_the_product_sells(app: Application) -> laravel::Result<()> {
+    let catalog = catalog().await?;
+    let paper = create!(ProductOptionValue::factory() {
+        product_option: &catalog.software,
+        label: "Paper",
+        is_offered: false,
+        sort_order: 2,
+    })
+    .await?;
+    create!(ProductOption::factory() { product: &catalog.product, name: "Seed", is_offered: false }).await?;
+
+    app.get(format!(
+        "{}?options[{}]={}",
+        product_url(&catalog),
+        catalog.software.id,
+        paper.id
+    ))
+    .await
+    .assert_ok()
+    .assert_inertia()
+    .has_count("product.options", 1)
+    .has_count("product.options.0.values", 2)
+    .equals("selection_error", "That choice isn't available for Software.")
+    .equals(
+        &format!("selection.options.{}", catalog.software.id),
+        catalog.vanilla.id,
+    )
+    .equals("quote.monthly", 4_000);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn product_cards_show_hourly_prices_and_stock(app: Application) -> laravel::Result<()> {
     let catalog = catalog().await?;
     create!(Product::factory() { category: &catalog.category, stock: 0, sort_order: 1 }).await?;

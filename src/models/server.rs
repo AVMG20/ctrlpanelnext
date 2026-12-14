@@ -61,6 +61,8 @@ pub struct Server {
     pub configuration: Json<Configuration>,
     pub image: String,
     pub container_id: Option<String>,
+    /// Why the last install failed, shown to the owner and admins.
+    pub install_error: Option<String>,
     /// Where the current billing run starts: charges are cumulative from here, so hourly
     /// settlements never drift. Resuming after a suspension starts a new run.
     pub billing_started_at: Option<Timestamp>,

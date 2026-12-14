@@ -3,6 +3,7 @@ import { Link, useForm } from '@inertiajs/vue3';
 import { ExternalLink, LoaderCircle } from '@lucide/vue';
 import { ref, watch } from 'vue';
 
+import DraftStatus from '@/components/admin/DraftStatus.vue';
 import ImageUpload from '@/components/ImageUpload.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -15,6 +16,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import { categoryIcons, isIconImage } from '@/lib/category-icons';
+import { useDraft } from '@/lib/drafts';
 import { slugify } from '@/lib/slug';
 import { cn } from '@/lib/utils';
 
@@ -32,9 +34,25 @@ interface Category {
     content_after: string | null;
 }
 
-const props = defineProps<{ category: Category | null }>();
+/** The form as the admin left it, autosaved but not yet published. */
+interface CategoryDraft {
+    name: string | null;
+    slug: string | null;
+    description: string | null;
+    icon: string | null;
+    is_visible: boolean;
+    content_before: string | null;
+    content_after: string | null;
+    remove_image: boolean;
+}
 
-const form = useForm({
+const props = defineProps<{
+    category: Category | null;
+    draft?: CategoryDraft | null;
+    draft_saved_at?: string | null;
+}>();
+
+const source: CategoryDraft = props.draft ?? {
     name: props.category?.name ?? '',
     slug: props.category?.slug ?? '',
     description: props.category?.description ?? '',
@@ -42,9 +60,32 @@ const form = useForm({
     is_visible: props.category?.is_visible ?? true,
     content_before: props.category?.content_before ?? null,
     content_after: props.category?.content_after ?? null,
-    image: null as File | null,
     remove_image: false,
+};
+
+const form = useForm({
+    name: source.name ?? '',
+    slug: source.slug ?? '',
+    description: source.description ?? '',
+    icon: source.icon ?? 'gamepad-2',
+    is_visible: source.is_visible,
+    content_before: source.content_before,
+    content_after: source.content_after,
+    image: null as File | null,
+    remove_image: source.remove_image,
 });
+
+const draft = props.category
+    ? useDraft({
+          url: `/admin/categories/${props.category.id}/draft`,
+          payload: () => {
+              const { image: _image, ...fields } = form.data();
+
+              return fields;
+          },
+          savedAt: props.draft_saved_at ?? null,
+      })
+    : null;
 
 const bundledIcon = isIconImage(props.category?.icon) ? props.category.icon : null;
 
@@ -60,7 +101,13 @@ watch(
 
 function submit() {
     if (props.category) {
-        form.put(`/admin/categories/${props.category.id}`, { forceFormData: true, preserveScroll: true });
+        draft?.pause();
+        form.put(`/admin/categories/${props.category.id}`, {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => draft?.published(),
+            onError: () => draft?.resume(),
+        });
     } else {
         form.post('/admin/categories', { forceFormData: true, preserveScroll: true });
     }
@@ -72,10 +119,8 @@ function submit() {
         :title="category ? `Edit ${category.name}` : 'New category'"
         description="Categories group your products by game on the storefront."
     >
-        <template v-if="category" #actions>
-            <Button variant="outline" as-child>
-                <Link :href="`/store/${category.slug}`"><ExternalLink /> Preview</Link>
-            </Button>
+        <template v-if="draft" #actions>
+            <Button variant="outline" @click="draft.openPreview()"><ExternalLink /> Preview</Button>
         </template>
     </PageHeader>
 
@@ -87,12 +132,12 @@ function submit() {
                     <CardDescription>The name and address customers see.</CardDescription>
                 </CardHeader>
                 <CardContent class="grid gap-4 sm:grid-cols-2">
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="name">Name</Label>
                         <Input id="name" v-model="form.name" required :aria-invalid="!!form.errors.name" />
                         <InputError :message="form.errors.name" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="slug">Slug</Label>
                         <Input
                             id="slug"
@@ -118,7 +163,7 @@ function submit() {
                     <CardDescription>Shown above and below the category's plans.</CardDescription>
                 </CardHeader>
                 <CardContent class="flex flex-col gap-5">
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="content_before">Before the plans</Label>
                         <RichTextEditor
                             id="content_before"
@@ -127,7 +172,7 @@ function submit() {
                         />
                         <InputError :message="form.errors.content_before" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="content_after">After the plans</Label>
                         <RichTextEditor
                             id="content_after"
@@ -202,7 +247,7 @@ function submit() {
                         </button>
                     </div>
                     <InputError :message="form.errors.icon" />
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-2">
                         <Label for="image">Banner</Label>
                         <ImageUpload
                             id="image"
@@ -211,17 +256,30 @@ function submit() {
                             :current-url="category?.image_url ?? null"
                             hint="PNG, JPG, or WebP up to 2 MB, in 16:9 (such as 1280 × 720)."
                         />
+                        <p v-if="category && form.image" class="text-xs text-muted-foreground">
+                            A new banner isn’t part of the draft; it goes live when you save changes.
+                        </p>
                         <InputError :message="form.errors.image" />
                     </div>
                 </CardContent>
             </Card>
 
-            <div class="flex gap-2 lg:sticky lg:top-20">
-                <Button type="submit" class="flex-1" :disabled="form.processing">
-                    <LoaderCircle v-if="form.processing" class="animate-spin" />
-                    {{ category ? 'Save changes' : 'Create category' }}
-                </Button>
-                <Button variant="outline" as-child><Link href="/admin/categories">Cancel</Link></Button>
+            <div class="flex flex-col gap-3 lg:sticky lg:top-20">
+                <div class="flex gap-2">
+                    <Button type="submit" class="flex-1" :disabled="form.processing">
+                        <LoaderCircle v-if="form.processing" class="animate-spin" />
+                        {{ category ? 'Save changes' : 'Create category' }}
+                    </Button>
+                    <Button variant="outline" as-child><Link href="/admin/categories">Cancel</Link></Button>
+                </div>
+                <DraftStatus
+                    v-if="draft"
+                    :status="draft.status.value"
+                    :saved-at="draft.savedAt.value"
+                    :error="draft.error.value"
+                    :has-draft="draft.hasDraft.value"
+                    @discard="draft.discard()"
+                />
             </div>
         </div>
     </form>

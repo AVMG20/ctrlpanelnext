@@ -25,11 +25,11 @@ const user = computed(() => page.props.auth?.user ?? null);
                 <CardDescription>How you appear across the panel.</CardDescription>
             </CardHeader>
             <CardContent class="flex flex-col gap-4">
-                <div class="grid gap-2">
+                <div class="grid content-start gap-2">
                     <Label for="name">Name</Label>
                     <Input id="name" :model-value="user?.name ?? ''" readonly />
                 </div>
-                <div class="grid gap-2">
+                <div class="grid content-start gap-2">
                     <Label for="email">Email</Label>
                     <Input id="email" :model-value="user?.email ?? ''" readonly />
                 </div>

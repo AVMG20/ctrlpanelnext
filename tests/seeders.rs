@@ -1,5 +1,7 @@
 use app::billing::{Credits, ledger};
-use app::models::{Addon, Allocation, Category, GameTemplate, Product, ProductOption, ProductOptionValue, User};
+use app::models::{
+    Addon, Allocation, Category, GameTemplate, Product, ProductOption, ProductOptionValue, Server, User,
+};
 use app::seeders;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -59,8 +61,34 @@ async fn the_demo_seed_builds_a_complete_store(app: Application) -> laravel::Res
         .assert_inertia()
         .equals("product.options.0.type", "toggle")
         .has_count("product.options.0.values", 2)
+        .equals("product.options.0.values.1.price_per_month", 500)
         .equals("category.image_url", "/images/games/valheim.webp")
         .equals("category.icon", "/images/games/valheim-icon.webp");
+
+    for (path, options) in [
+        ("/store/minecraft-bedrock/bedrock-pebble", 1),
+        ("/store/terraria/terraria-guide", 1),
+        ("/store/palworld/palworld-lamball", 0),
+    ] {
+        app.get(path)
+            .await
+            .assert_inertia()
+            .has_count("product.options", options);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_demo_seed_orders_no_servers(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::database).await;
+    app.seed(seeders::database).await;
+
+    let customer = User::first_where(User::email.eq("demo@example.com"))
+        .await?
+        .expect("customer");
+    assert_eq!(Server::query().count().await?, 0, "servers come from real orders");
+    assert!(ledger::is_balanced(&customer).await?);
 
     Ok(())
 }

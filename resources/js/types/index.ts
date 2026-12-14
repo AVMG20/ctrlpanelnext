@@ -3,7 +3,7 @@ import type { Component } from 'vue';
 /** Integer thousandths of a credit (1 credit = 1000 units). Never do float math on it. */
 export type Credits = number;
 
-export type ThemePreset = 'violet' | 'emerald' | 'crimson' | 'amber' | 'ocean';
+export type ThemePreset = 'ember' | 'violet' | 'emerald' | 'crimson' | 'amber' | 'ocean';
 
 export interface AuthUser {
     id: number;
@@ -107,6 +107,9 @@ export interface ServerSummary {
     memory_mb: number;
     cpu_percent: number;
     disk_mb: number;
+    suspension_reason: 'insufficient_credits' | 'admin' | null;
+    /** `host:port` players connect to; only on the server page. */
+    address: string | null;
 }
 
 export interface CategorySummary {
@@ -145,6 +148,11 @@ export interface ProductCard {
 export interface StoreContent {
     header_html: string | null;
     footer_html: string | null;
+}
+
+/** Set on a storefront page rendered from an admin's unpublished draft. */
+export interface DraftPreview {
+    edit_url: string;
 }
 
 /** What a customer configured on a product page: option id → value id, and addon id → quantity. */
@@ -197,35 +205,38 @@ export interface NavItem {
     exact?: boolean;
 }
 
-export interface AdminColumn {
+/** A column of a `DataTable`: its cell renders the row's `key` field unless a `#cell-<key>` slot is given. */
+export interface DataTableColumn<T> {
     key: string;
     label: string;
-    format?: (value: unknown, row: Record<string, unknown>) => string;
+    /** Keep the header for screen readers only, e.g. for an actions column. */
+    srOnly?: boolean;
+    align?: 'start' | 'end';
+    /** The one column that takes the free width; every other column shrinks to its content. */
+    grow?: boolean;
+    /** Hide the column below this breakpoint. */
+    hideBelow?: 'sm' | 'md' | 'lg' | 'xl';
+    /** Makes the column sortable by this value. */
+    sort?: (row: T) => string | number | null;
+    class?: string;
 }
 
-/** A product option as the admin's product page edits it. */
-export interface AdminProductOption {
-    id: number;
-    name: string;
-    description: string | null;
-    kind: OptionKind;
+/** One of a game template's order options, which every product on the template inherits. */
+export interface TemplateOrderOption {
+    key: string;
+    label: string;
+    hint: string | null;
+    /** Every product offers it; otherwise a product may leave it out and servers get the default. */
+    required: boolean;
+    display: OptionKind;
+    default: string;
+    choices: { value: string; label: string }[];
+}
+
+/** How a product sells one order option. Surcharges are credits as typed; empty means none. */
+export interface OptionTerms {
     env_key: string;
-    is_required: boolean;
-    sort_order: number;
-    values: AdminOptionValue[];
-}
-
-export interface AdminOptionValue {
-    id: number;
-    label: string;
-    value: string;
-    price_per_month: Credits;
-    price_per_month_formatted: string;
-    is_default: boolean;
-    sort_order: number;
-}
-
-export interface TemplateVariableChoice {
-    key: string;
-    label: string;
+    is_offered: boolean;
+    default: string | null;
+    choices: { value: string; is_offered: boolean; price_per_month: string | null }[];
 }

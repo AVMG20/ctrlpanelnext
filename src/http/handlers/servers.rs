@@ -2,8 +2,12 @@
 //! sub-resource module.
 
 pub mod backups;
+pub mod commands;
 pub mod files;
+pub mod live;
 pub mod network;
+pub mod power;
+pub mod reinstalls;
 pub mod settings;
 pub mod startup;
 
@@ -11,12 +15,18 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde::Serialize;
 
-use crate::models::{GameTemplate, Product, Server, ServerPolicy, ServerStatus, User};
+use crate::models::{
+    Allocation, GameTemplate, Product, Server, ServerPolicy, ServerStatus, Setting, SuspensionReason, User,
+};
 
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let servers = user
         .servers()
-        .filter(Server::status.ne(ServerStatus::Deleting))
+        .filter(Server::status.is_not_in([
+            ServerStatus::Cancelled,
+            ServerStatus::Deleting,
+            ServerStatus::Terminated,
+        ]))
         .with((Server::game_template, Server::product))
         .order_by(Server::created_at.desc())
         .order_by(Server::id.desc())
@@ -53,17 +63,30 @@ pub struct ServerSummary {
     pub memory_mb: u32,
     pub cpu_percent: u32,
     pub disk_mb: u32,
+    pub suspension_reason: Option<SuspensionReason>,
+    /// Where players connect (`host:port` of the primary allocation), on the server page only.
+    pub address: Option<String>,
 }
 
 impl ServerSummary {
-    async fn load(server: Server) -> laravel::Result<Self> {
+    pub async fn load(server: Server) -> laravel::Result<Self> {
         let game = GameTemplate::find_or_fail(server.game_template_id).await?;
         let product = match server.product_id {
             Some(id) => Product::find(id).await?,
             None => None,
         };
+        let primary = server
+            .allocations()
+            .filter(Allocation::is_primary.eq(true))
+            .first()
+            .await?;
+        let network = Setting::get::<crate::settings::Network>().await?;
 
-        Ok(Self::new(&server, &game.name, product.as_ref()))
+        Ok(Self {
+            address: primary
+                .map(|allocation| format!("{}:{}", network::public_host(allocation.ip, &network), allocation.port)),
+            ..Self::new(&server, &game.name, product.as_ref())
+        })
     }
 
     fn new(server: &Server, game: &str, product: Option<&Product>) -> Self {
@@ -76,6 +99,8 @@ impl ServerSummary {
             memory_mb: server.limits.memory_mb,
             cpu_percent: server.limits.cpu_percent,
             disk_mb: server.limits.disk_mb,
+            suspension_reason: server.suspension_reason,
+            address: None,
         }
     }
 }

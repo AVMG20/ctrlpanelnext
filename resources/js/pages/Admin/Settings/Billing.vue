@@ -71,7 +71,7 @@ const fields = [
             class="flex flex-col gap-6"
         >
             <CardContent class="flex flex-col gap-5">
-                <div v-for="field in fields" :key="field.name" class="grid gap-2">
+                <div v-for="field in fields" :key="field.name" class="grid content-start gap-2">
                     <Label :for="field.name">{{ field.label }}</Label>
                     <div class="flex items-center gap-2">
                         <Input

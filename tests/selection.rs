@@ -14,6 +14,7 @@ struct Fixture {
     vanilla: ProductOptionValue,
     forge: ProductOptionValue,
     world: ProductOption,
+    flat: ProductOptionValue,
     backups: Addon,
 }
 
@@ -42,7 +43,7 @@ async fn fixture() -> laravel::Result<Fixture> {
         sort_order: 1,
     })
     .await?;
-    create!(ProductOptionValue::factory() { product_option: &world, label: "Flat" }).await?;
+    let flat = create!(ProductOptionValue::factory() { product_option: &world, label: "Flat" }).await?;
     let backups = create!(Addon::factory() {
         name: "Backups",
         resource: AddonResource::Backups,
@@ -59,6 +60,7 @@ async fn fixture() -> laravel::Result<Fixture> {
         vanilla,
         forge,
         world,
+        flat,
         backups,
     })
 }
@@ -71,7 +73,7 @@ fn selection(options: &[(u64, u64)], addons: &[(u64, u32)]) -> Selection {
 }
 
 #[laravel::test]
-async fn an_empty_selection_takes_each_required_options_first_value(_app: Application) -> laravel::Result<()> {
+async fn an_empty_selection_takes_each_options_first_sold_value(_app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let offer = Offer::load(fixture.product).await?;
 
@@ -79,7 +81,13 @@ async fn an_empty_selection_takes_each_required_options_first_value(_app: Applic
 
     assert_eq!(
         configured.selection(),
-        selection(&[(fixture.software.id, fixture.vanilla.id)], &[])
+        selection(
+            &[
+                (fixture.software.id, fixture.vanilla.id),
+                (fixture.world.id, fixture.flat.id)
+            ],
+            &[]
+        )
     );
     assert_eq!(configured.quote().unwrap().monthly, Credits::from_credits(4));
 
@@ -90,7 +98,13 @@ async fn an_empty_selection_takes_each_required_options_first_value(_app: Applic
 async fn chosen_values_and_addons_are_priced(_app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
     let offer = Offer::load(fixture.product).await?;
-    let chosen = selection(&[(fixture.software.id, fixture.forge.id)], &[(fixture.backups.id, 2)]);
+    let chosen = selection(
+        &[
+            (fixture.software.id, fixture.forge.id),
+            (fixture.world.id, fixture.flat.id),
+        ],
+        &[(fixture.backups.id, 2)],
+    );
 
     let configured = offer.resolve(&chosen).unwrap();
     let quote = configured.quote().unwrap();
@@ -107,14 +121,20 @@ async fn chosen_values_and_addons_are_priced(_app: Application) -> laravel::Resu
 #[laravel::test]
 async fn the_query_string_round_trips(app: Application) -> laravel::Result<()> {
     let fixture = fixture().await?;
-    let chosen = selection(&[(fixture.software.id, fixture.forge.id)], &[(fixture.backups.id, 1)]);
+    let chosen = selection(
+        &[
+            (fixture.software.id, fixture.forge.id),
+            (fixture.world.id, fixture.flat.id),
+        ],
+        &[(fixture.backups.id, 1)],
+    );
     let category = Category::find_or_fail(fixture.product.category_id).await?;
 
     assert_eq!(
         chosen.to_query(),
         format!(
-            "options%5B{}%5D={}&addons%5B{}%5D=1",
-            fixture.software.id, fixture.forge.id, fixture.backups.id
+            "options%5B{}%5D={}&options%5B{}%5D={}&addons%5B{}%5D=1",
+            fixture.software.id, fixture.forge.id, fixture.world.id, fixture.flat.id, fixture.backups.id
         )
     );
 
@@ -176,7 +196,42 @@ async fn choices_must_belong_to_the_product(_app: Application) -> laravel::Resul
 }
 
 #[laravel::test]
-async fn required_options_need_a_value(_app: Application) -> laravel::Result<()> {
+async fn only_offered_options_and_sold_values_can_be_chosen(_app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let paper = create!(ProductOptionValue::factory() {
+        product_option: &fixture.software,
+        label: "Paper",
+        is_default: true,
+        is_offered: false,
+    })
+    .await?;
+    let seed = create!(ProductOption::factory() { product: &fixture.product, name: "Seed", is_offered: false }).await?;
+    let random = create!(ProductOptionValue::factory() { product_option: &seed }).await?;
+    let offer = Offer::load(fixture.product).await?;
+
+    assert_eq!(
+        offer.resolve(&selection(&[(fixture.software.id, paper.id)], &[])).err(),
+        Some(SelectionError::UnknownValue {
+            option: "Software".into()
+        })
+    );
+    assert_eq!(
+        offer.resolve(&selection(&[(seed.id, random.id)], &[])).err(),
+        Some(SelectionError::UnknownOption)
+    );
+
+    let configured = offer.resolve(&Selection::default()).unwrap();
+    assert_eq!(
+        configured.selection().options.get(&fixture.software.id),
+        Some(&fixture.vanilla.id)
+    );
+    assert!(!configured.selection().options.contains_key(&seed.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn offered_options_need_a_sold_value(_app: Application) -> laravel::Result<()> {
     let product = Product::factory().create().await?;
     create!(ProductOption::factory() { product: &product, name: "Software", is_required: true }).await?;
     let offer = Offer::load(product).await?;

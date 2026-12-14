@@ -24,6 +24,7 @@ const descriptions: Record<string, string> = {
 const editLinks: Record<string, string> = {
     branding: '/admin/settings/branding',
     store: '/admin/settings/store',
+    billing: '/admin/settings/billing',
 };
 
 const creditKeys = new Set(['low_balance_threshold']);

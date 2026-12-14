@@ -1,0 +1,80 @@
+{
+    "$schema": "./schema/v1.json",
+    "format": "ctrlpanel-template/1",
+    "slug": "palworld",
+    "name": "Palworld",
+    "description": "A Palworld dedicated server on the thijsvanloef/palworld-server-docker image.",
+    "notes": "The image recommends 16 GB of memory or more; smaller plans suit a few players. It runs as the runtime user (its PUID and PGID are ignored then), and saves and stops cleanly on SIGTERM through its REST API, so there is no stop command.",
+    "source": "https://palworld-server-docker.loef.dev/getting-started/configuration/server-settings",
+    "image": "thijsvanloef/palworld-server-docker:latest",
+    "stop": { "signal": "SIGTERM" },
+    "ready_pattern": "Running Palworld dedicated server",
+    "port": { "container": 8211, "protocol": "udp", "env": "PORT" },
+    "data_path": "/palworld",
+    "variables": [
+        {
+            "key": "SERVER_NAME",
+            "label": "Server name",
+            "description": "Shown in the community server list.",
+            "default": "{{server_name}}",
+            "rules": "required|max:64",
+            "editable": true
+        },
+        {
+            "key": "SERVER_DESCRIPTION",
+            "label": "Description",
+            "description": "Shown under the server name.",
+            "default": "",
+            "rules": "max:120",
+            "editable": true
+        },
+        {
+            "key": "PLAYERS",
+            "label": "Max players",
+            "description": "Up to 32 players.",
+            "default": "16",
+            "rules": "required|integer|between:1,32"
+        },
+        {
+            "key": "SERVER_PASSWORD",
+            "label": "Server password",
+            "description": "Leave empty for an open server.",
+            "default": "",
+            "rules": "max:32",
+            "editable": true,
+            "secret": true
+        },
+        {
+            "key": "ADMIN_PASSWORD",
+            "label": "Admin password",
+            "description": "Used for in-game admin commands and RCON.",
+            "default": "changeme",
+            "rules": "required|min:6|max:32",
+            "editable": true,
+            "secret": true
+        },
+        {
+            "key": "COMMUNITY",
+            "label": "List publicly",
+            "description": "Show the server in the community server list.",
+            "default": "false",
+            "choices": [
+                { "value": "false", "label": "Unlisted" },
+                { "value": "true", "label": "Listed" }
+            ],
+            "editable": true
+        },
+        {
+            "key": "ENABLE_PERF_THREADING_ARGS",
+            "label": "Multithreading",
+            "description": "Start the server with Palworld's multithreading arguments.",
+            "default": "true"
+        },
+        {
+            "key": "BACKUP_ENABLED",
+            "label": "Image backups",
+            "description": "Disabled, because the panel manages backups.",
+            "default": "false"
+        }
+    ]
+}

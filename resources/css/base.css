@@ -1,0 +1,78 @@
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    overflow-x: clip;
+}
+
+html {
+    scrollbar-color: var(--color-ink-3) var(--color-paper);
+    scroll-padding-top: var(--space-3xl);
+}
+
+body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--face-body);
+    font-size: var(--type-md);
+    line-height: 1.55;
+    font-synthesis: none;
+    caret-color: var(--color-signal);
+}
+
+::selection {
+    background: color-mix(in oklab, var(--color-signal) 30%, transparent);
+    color: var(--color-ink);
+}
+
+:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+h1,
+h2,
+h3,
+h4 {
+    overflow-wrap: break-word;
+    min-width: 0;
+    text-wrap: balance;
+}
+
+p {
+    text-wrap: pretty;
+}
+
+img,
+video {
+    max-width: 100%;
+    height: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *:not(.keep-motion),
+    *:not(.keep-motion)::before,
+    *:not(.keep-motion)::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/*
+ * Dialogs and selects lock scrolling with an inline overflow: hidden on <body>. With overflow-x: clip
+ * on <html> that no longer reaches the viewport, so <body> turns into its own scroller and the sticky
+ * header scrolls away. Move the lock to <html> instead.
+ */
+html:has(> body[style*='overflow: hidden']) {
+    overflow: hidden;
+}
+
+body[style*='overflow: hidden'] {
+    overflow: visible !important;
+}

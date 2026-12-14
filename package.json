@@ -25,6 +25,8 @@
         "@tiptap/pm": "^3.35.2",
         "@tiptap/starter-kit": "^3.35.2",
         "@tiptap/vue-3": "^3.35.2",
+        "@unovis/ts": "^1.8.1",
+        "@unovis/vue": "^1.8.1",
         "@vitejs/plugin-vue": "^6.1.1",
         "@vueuse/core": "^15.1.0",
         "class-variance-authority": "^0.7.1",

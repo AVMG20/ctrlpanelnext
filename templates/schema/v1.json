@@ -1,0 +1,258 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://ctrlpanel.gg/schemas/template/v1.json",
+    "title": "CtrlPanel Next game template",
+    "description": "One game: the Docker image that runs it, how to start and stop it, and the variables its image reads. See templates/README.md.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["format", "slug", "name", "image", "port", "data_path", "variables"],
+    "properties": {
+        "$schema": { "type": "string" },
+        "format": {
+            "const": "ctrlpanel-template/1",
+            "description": "The format version. Importers refuse versions they don't know."
+        },
+        "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 64,
+            "description": "Stable identifier. Importing a file with an existing slug updates that template."
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Shown to admins when picking a template."
+        },
+        "notes": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "For admins: quirks of the image, why a setting is what it is."
+        },
+        "source": {
+            "type": "string",
+            "format": "uri",
+            "description": "Where the image documents its environment variables."
+        },
+        "image": {
+            "$ref": "#/$defs/image",
+            "description": "The image new servers run."
+        },
+        "images": {
+            "type": "array",
+            "description": "Other images customers may switch to, such as another Java version. Servers only ever run `image` or one of these.",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["label", "image"],
+                "properties": {
+                    "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+                    "image": { "$ref": "#/$defs/image" }
+                }
+            }
+        },
+        "startup": {
+            "type": ["string", "null"],
+            "maxLength": 1000,
+            "description": "Overrides the image's own command. Leave it out to use the image's entrypoint."
+        },
+        "stop": {
+            "description": "How to stop the game gracefully before it is killed.",
+            "oneOf": [
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["command"],
+                    "properties": {
+                        "command": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Written to the console, such as `stop`."
+                        }
+                    }
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["signal"],
+                    "properties": { "signal": { "const": "SIGTERM" } }
+                }
+            ],
+            "default": { "signal": "SIGTERM" }
+        },
+        "ready_pattern": {
+            "type": "string",
+            "format": "regex",
+            "description": "A regular expression; the server counts as running once a log line matches it."
+        },
+        "console": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Where console commands go. Defaults to the container's stdin.",
+            "properties": {
+                "exec": {
+                    "type": "string",
+                    "description": "A program in the container that receives each command as its only argument, for games that run in tmux or screen."
+                }
+            }
+        },
+        "port": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["container", "protocol"],
+            "properties": {
+                "container": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535,
+                    "description": "The port the game listens on inside the container."
+                },
+                "protocol": { "enum": ["tcp", "udp", "tcp_udp"] },
+                "env": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Z0-9_]*$",
+                    "description": "A variable that tells the game which port to listen on. When set, the game listens on the server's own public port instead of `container`."
+                }
+            }
+        },
+        "data_path": {
+            "type": "string",
+            "pattern": "^/",
+            "description": "The folder inside the container that holds the server's files. It is what the file manager and backups see."
+        },
+        "container": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Exceptions to the hardened defaults (unprivileged user, no capabilities, writable root filesystem). Ask for as little as the image needs.",
+            "properties": {
+                "run_as_root": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Only for images that start as root and drop privileges themselves."
+                },
+                "capabilities": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                        "enum": [
+                            "CHOWN",
+                            "DAC_OVERRIDE",
+                            "FOWNER",
+                            "FSETID",
+                            "KILL",
+                            "SETGID",
+                            "SETUID",
+                            "NET_BIND_SERVICE",
+                            "SYS_NICE"
+                        ]
+                    },
+                    "default": []
+                },
+                "read_only_rootfs": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Mount the image read-only; only the data folder is writable."
+                }
+            }
+        },
+        "variables": {
+            "type": "array",
+            "description": "The environment variables the image reads, in the order the Startup tab lists them.",
+            "items": { "$ref": "#/$defs/variable" }
+        }
+    },
+    "$defs": {
+        "image": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+([._/-][a-z0-9]+)*(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?$",
+            "description": "A registry image reference, such as `itzg/minecraft-server:java21`."
+        },
+        "variable": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "label", "default"],
+            "properties": {
+                "key": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+                "description": { "type": "string", "maxLength": 300 },
+                "default": {
+                    "type": "string",
+                    "description": "May use {{memory_mb}}, {{heap_mb}}, {{disk_mb}}, {{cpu_percent}}, {{port}} and {{server_name}}."
+                },
+                "choices": {
+                    "type": "array",
+                    "minItems": 1,
+                    "description": "The only values allowed. Leave it out for free input checked by `rules`.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["value", "label"],
+                        "properties": {
+                            "value": { "type": "string" },
+                            "label": { "type": "string", "minLength": 1, "maxLength": 100 }
+                        }
+                    }
+                },
+                "rules": {
+                    "type": "string",
+                    "description": "Validation for free input, such as `required|integer|between:1,100`. Not needed with `choices`."
+                },
+                "editable": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Customers may change it any time in the Startup tab."
+                },
+                "secret": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "A password: masked in the panel and hidden from staff without server access."
+                },
+                "order_option": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Asked when the customer orders, because it can't sensibly change after install (server software, game version, world size). Products built on the template inherit it and can set a price per choice.",
+                    "required": ["required"],
+                    "properties": {
+                        "required": {
+                            "type": "boolean",
+                            "description": "true: every product offers it. false: a product may leave it out, and the default applies."
+                        },
+                        "display": {
+                            "enum": ["select", "radio", "toggle"],
+                            "default": "select",
+                            "description": "`toggle` needs exactly two choices: the first is off, the second on."
+                        },
+                        "label": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "description": "The question on the order page, when it should differ from `label`."
+                        },
+                        "hint": {
+                            "type": "string",
+                            "maxLength": 300,
+                            "description": "Help shown under the option on the order page."
+                        }
+                    }
+                }
+            },
+            "allOf": [
+                {
+                    "if": { "required": ["order_option"] },
+                    "then": { "required": ["choices"] }
+                },
+                {
+                    "if": {
+                        "required": ["order_option"],
+                        "properties": {
+                            "order_option": {
+                                "required": ["display"],
+                                "properties": { "display": { "const": "toggle" } }
+                            }
+                        }
+                    },
+                    "then": { "properties": { "choices": { "minItems": 2, "maxItems": 2 } } }
+                }
+            ]
+        }
+    }
+}

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -13,12 +11,14 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 
-withDefaults(defineProps<{ title: string; description: string; confirmLabel?: string }>(), {
-    confirmLabel: 'Delete',
-});
+withDefaults(
+    defineProps<{ title: string; description: string; confirmLabel?: string; variant?: 'destructive' | 'default' }>(),
+    { confirmLabel: 'Delete', variant: 'destructive' },
+);
 const emit = defineEmits<{ confirm: [] }>();
 
-const open = ref(false);
+/** Open state, for confirming from a menu item instead of the default slot's trigger. */
+const open = defineModel<boolean>('open', { default: false });
 
 function confirm() {
     open.value = false;
@@ -28,7 +28,7 @@ function confirm() {
 
 <template>
     <Dialog v-model:open="open">
-        <DialogTrigger as-child>
+        <DialogTrigger v-if="$slots.default" as-child>
             <slot />
         </DialogTrigger>
         <DialogContent class="sm:max-w-md">
@@ -38,7 +38,7 @@ function confirm() {
             </DialogHeader>
             <DialogFooter>
                 <DialogClose as-child><Button variant="outline">Cancel</Button></DialogClose>
-                <Button variant="destructive" @click="confirm">{{ confirmLabel }}</Button>
+                <Button :variant="variant" @click="confirm">{{ confirmLabel }}</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>

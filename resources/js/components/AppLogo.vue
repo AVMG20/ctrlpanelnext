@@ -18,7 +18,7 @@ const storeName = computed(() => branding.value?.store_name ?? page.props.name ?
             <img v-if="branding?.icon_url" :src="branding.icon_url" alt="" class="size-8 rounded-md" />
             <span
                 v-else
-                class="glow-primary flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground"
+                class="flex size-8 items-center justify-center rounded-md border-2 border-foreground bg-primary text-primary-foreground"
             >
                 <svg viewBox="0 0 32 32" fill="none" class="size-5" aria-hidden="true">
                     <path
@@ -29,7 +29,7 @@ const storeName = computed(() => branding.value?.store_name ?? page.props.name ?
                     />
                 </svg>
             </span>
-            <span v-if="showName" class="font-heading text-base font-semibold tracking-tight">{{ storeName }}</span>
+            <span v-if="showName" class="font-display text-lg leading-none uppercase">{{ storeName }}</span>
         </template>
     </span>
 </template>

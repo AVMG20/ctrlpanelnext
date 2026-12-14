@@ -25,7 +25,7 @@ impl Default for Branding {
             logo_path: None,
             icon_path: None,
             favicon_path: None,
-            theme: ThemePreset::Violet,
+            theme: ThemePreset::Ember,
         }
     }
 }
@@ -39,6 +39,7 @@ impl SettingGroup for Branding {
 #[serde(rename_all = "snake_case")]
 pub enum ThemePreset {
     #[default]
+    Ember,
     Violet,
     Emerald,
     Crimson,
@@ -113,24 +114,48 @@ impl SettingGroup for Network {
     const KEY: &'static str = "network";
 }
 
+/// How game servers run on this host. See `docs/security.md` for why each limit exists.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Docker {
+    /// The Docker Engine address. Empty uses `DOCKER_HOST`, then the platform's default socket.
     pub socket: String,
     /// The Docker network every game container joins.
     pub network: String,
     /// The host directory holding each server's data volume.
     pub data_path: String,
     pub backups_path: String,
+    /// The unprivileged user and group game containers run as, and that owns their data.
+    pub runtime_uid: u32,
+    pub runtime_gid: u32,
+    /// The most processes and threads one container may run.
+    pub pids_limit: i64,
+    /// The open file limit inside each container.
+    pub nofile_limit: i64,
+    /// The size of each container's in-memory `/tmp`.
+    pub tmpfs_mb: u32,
+    /// Each container's log is capped at `log_max_files` files of this size.
+    pub log_max_size_mb: u32,
+    pub log_max_files: u32,
+    /// How long a graceful stop may take before the container is killed.
+    pub stop_timeout_seconds: u32,
 }
 
 impl Default for Docker {
     fn default() -> Self {
         Self {
-            socket: "unix:///var/run/docker.sock".into(),
+            socket: String::new(),
             network: "ctrlpanel".into(),
             data_path: "storage/app/servers".into(),
             backups_path: "storage/app/backups".into(),
+            runtime_uid: 1000,
+            runtime_gid: 1000,
+            pids_limit: 512,
+            nofile_limit: 32_768,
+            tmpfs_mb: 256,
+            log_max_size_mb: 10,
+            log_max_files: 2,
+            stop_timeout_seconds: 60,
         }
     }
 }

@@ -132,7 +132,7 @@ function selected(): ServerCost | undefined {
     </Alert>
 
     <div class="grid gap-4 md:grid-cols-3">
-        <Card class="glow-primary gap-2">
+        <Card class="press-shadow gap-2">
             <CardHeader class="flex flex-row items-center justify-between">
                 <CardTitle class="text-sm font-medium text-muted-foreground">Balance</CardTitle>
                 <Wallet class="size-4 text-primary" />
@@ -192,7 +192,7 @@ function selected(): ServerCost | undefined {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Server</TableHead>
+                                <TableHead class="w-full">Server</TableHead>
                                 <TableHead class="text-right">Per hour</TableHead>
                                 <TableHead class="hidden text-right sm:table-cell">Per month</TableHead>
                                 <TableHead class="hidden md:table-cell">Paid until</TableHead>
@@ -276,7 +276,7 @@ function selected(): ServerCost | undefined {
                     <TableHeader>
                         <TableRow>
                             <TableHead>Date</TableHead>
-                            <TableHead>Description</TableHead>
+                            <TableHead class="w-full">Description</TableHead>
                             <TableHead class="hidden lg:table-cell">Server</TableHead>
                             <TableHead class="text-right">Amount</TableHead>
                             <TableHead class="hidden text-right md:table-cell">Balance after</TableHead>
@@ -284,10 +284,10 @@ function selected(): ServerCost | undefined {
                     </TableHeader>
                     <TableBody>
                         <TableRow v-for="transaction in transactions.data" :key="transaction.id">
-                            <TableCell class="whitespace-nowrap text-muted-foreground">
+                            <TableCell class="whitespace-nowrap text-muted-foreground tabular-nums">
                                 {{ formatDateTime(transaction.created_at) }}
                             </TableCell>
-                            <TableCell>
+                            <TableCell class="min-w-48 whitespace-normal">
                                 <div class="flex flex-col">
                                     <span>{{ transaction.description }}</span>
                                     <span class="text-xs text-muted-foreground">{{ kinds[transaction.kind] }}</span>

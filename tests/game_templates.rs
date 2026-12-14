@@ -51,5 +51,6 @@ fn variable(key: &str, default: &str) -> TemplateVariable {
         default: default.into(),
         user_editable: false,
         rules: None,
+        ..TemplateVariable::default()
     }
 }

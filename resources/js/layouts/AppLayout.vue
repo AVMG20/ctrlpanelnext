@@ -9,7 +9,6 @@ import BalancePill from '@/components/BalancePill.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
 import SidebarNav from '@/components/SidebarNav.vue';
 import UserMenu from '@/components/UserMenu.vue';
-import { Separator } from '@/components/ui/separator';
 import {
     Sidebar,
     SidebarContent,
@@ -17,7 +16,6 @@ import {
     SidebarHeader,
     SidebarInset,
     SidebarProvider,
-    SidebarRail,
     SidebarTrigger,
 } from '@/components/ui/sidebar';
 import type { NavItem } from '@/types';
@@ -53,14 +51,12 @@ const adminItems: NavItem[] = [{ title: 'Admin', href: '/admin', icon: Shield }]
                     Need more power? <Link href="/" class="font-medium text-primary hover:underline">Browse plans</Link>
                 </p>
             </SidebarFooter>
-            <SidebarRail />
         </Sidebar>
         <SidebarInset>
             <header
                 class="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur"
             >
-                <SidebarTrigger class="-ml-1" />
-                <Separator orientation="vertical" class="mr-1 data-[orientation=vertical]:h-5" />
+                <SidebarTrigger class="-ml-1 md:hidden" />
                 <div class="min-w-0 flex-1 text-sm text-muted-foreground">
                     <slot name="header" />
                 </div>

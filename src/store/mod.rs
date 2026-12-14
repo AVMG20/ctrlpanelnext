@@ -4,6 +4,7 @@
 
 pub mod html;
 pub mod images;
+pub mod order;
 mod selection;
 mod summary;
 
