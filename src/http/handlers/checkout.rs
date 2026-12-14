@@ -12,7 +12,7 @@ use serde::Serialize;
 
 use crate::billing::pricing::{self, Quote};
 use crate::billing::{self, Credits};
-use crate::http::handlers::store::ProductCard;
+use crate::http::handlers::store::{self, ProductCard};
 use crate::models::{GameTemplate, Product, Server, Setting, User};
 use crate::settings::Billing;
 use crate::store::{Offer, QuoteSummary, Selection, order};
@@ -61,6 +61,7 @@ pub async fn show(
         props! {
             product => ProductCard::new(&offer.product, &offer.category),
             game => template.name,
+            game_image => store::public_url(offer.category.image_path.as_deref()).await?,
             selection => configured.map(|configured| configured.selection()).unwrap_or(selection),
             selection_error,
             quote => quote.as_ref().map(|quote| QuoteSummary::new(&offer.product, quote)),
