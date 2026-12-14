@@ -16,7 +16,6 @@ use bollard::query_parameters::{
 };
 use futures::stream::BoxStream;
 use futures::{StreamExt, TryStreamExt};
-use laravel::container::singleton;
 use tokio::io::AsyncWriteExt;
 
 use crate::models::Setting;
@@ -109,11 +108,6 @@ pub trait Docker: Send + Sync {
 #[derive(Default)]
 pub struct Engine {
     client: Mutex<Option<(String, bollard::Docker)>>,
-}
-
-#[singleton(as = dyn Docker)]
-async fn engine() -> laravel::Result<Engine> {
-    Ok(Engine::default())
 }
 
 impl Engine {

@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::billing::{self, Credits};
+use crate::config::demo::Demo;
 use crate::http::handlers::billing::TransactionRow;
 use crate::models::{CreditTransaction, Server, ServerStatus, SuspensionReason, User};
 
@@ -89,6 +90,14 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     if user.id == admin.id && !input.is_admin {
         invalid!(is_admin => "You can't remove your own admin access.");
+    }
+
+    if Demo::protects(&user.email) && (input.email != user.email || input.is_admin != user.is_admin) {
+        inertia::flash(
+            "warning",
+            "The demo accounts keep their email and role, so the demo works for everyone.",
+        )?;
+        return Ok(Redirect::back());
     }
 
     update!(user { ..input }).await?;

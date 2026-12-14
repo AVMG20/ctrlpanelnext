@@ -17,6 +17,7 @@ pub mod environment;
 pub mod files;
 pub mod jobs;
 pub mod live;
+pub mod simulator;
 pub mod spec;
 pub mod stats;
 
@@ -31,6 +32,7 @@ use serde::{Deserialize, Serialize};
 
 pub use docker::{ContainerInfo, ContainerUsage, Docker, Engine};
 pub use jobs::{DestroyServer, InstallServer, PowerServer};
+pub use simulator::Simulator;
 
 use crate::models::{GameTemplate, Server, ServerStatus, Setting};
 use crate::settings;

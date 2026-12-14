@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Form, Link } from '@inertiajs/vue3';
-import { LoaderCircle } from '@lucide/vue';
+import { Form, Link, router, usePage } from '@inertiajs/vue3';
+import { FlaskConical, LoaderCircle, ShieldCheck, UserRound } from '@lucide/vue';
+import { ref } from 'vue';
 
 import InputError from '@/components/InputError.vue';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -13,6 +14,28 @@ import AuthLayout from '@/layouts/AuthLayout.vue';
 defineOptions({ layout: AuthLayout });
 
 defineProps<{ status?: string | null }>();
+
+const page = usePage();
+
+const demoAccounts = { admin: 'admin@example.com', customer: 'demo@example.com' } as const;
+type DemoAccount = keyof typeof demoAccounts;
+
+const signingInAs = ref<DemoAccount | null>(null);
+const demoError = ref<string | null>(null);
+
+function signInAs(account: DemoAccount) {
+    signingInAs.value = account;
+    demoError.value = null;
+
+    router.post(
+        '/login',
+        { email: demoAccounts[account], password: 'password' },
+        {
+            onError: (errors) => (demoError.value = errors.email ?? 'That didn’t work. Try again.'),
+            onFinish: () => (signingInAs.value = null),
+        },
+    );
+}
 </script>
 
 <template>
@@ -20,6 +43,41 @@ defineProps<{ status?: string | null }>();
         <h1 class="display-line text-3xl sm:text-4xl">Welcome back</h1>
         <p class="mt-3 text-muted-foreground">Log in to manage your servers.</p>
     </div>
+
+    <section v-if="page.props.demo" aria-labelledby="demo-heading" class="mb-8 rounded-md border-2 border-dashed p-4">
+        <h2 id="demo-heading" class="flex items-center gap-2 text-sm font-bold">
+            <FlaskConical class="size-4 text-primary" aria-hidden="true" />
+            Try the live demo
+        </h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+            Sign in with one click. Game servers run on a simulated node, and everything resets daily.
+        </p>
+        <div class="mt-4 grid gap-2">
+            <Button
+                type="button"
+                variant="press-quiet"
+                size="lg"
+                :disabled="signingInAs !== null"
+                @click="signInAs('admin')"
+            >
+                <LoaderCircle v-if="signingInAs === 'admin'" class="animate-spin" />
+                <ShieldCheck v-else />
+                Sign in as admin
+            </Button>
+            <Button
+                type="button"
+                variant="press-quiet"
+                size="lg"
+                :disabled="signingInAs !== null"
+                @click="signInAs('customer')"
+            >
+                <LoaderCircle v-if="signingInAs === 'customer'" class="animate-spin" />
+                <UserRound v-else />
+                Sign in as customer
+            </Button>
+        </div>
+        <InputError class="mt-2" :message="demoError ?? undefined" />
+    </section>
 
     <Alert v-if="status" class="mb-4 border-2 border-success bg-card text-success">
         <AlertDescription class="text-success">{{ status }}</AlertDescription>

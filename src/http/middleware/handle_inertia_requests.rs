@@ -6,6 +6,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::billing::Credits;
+use crate::config::demo::Demo;
 use crate::models::{Notification, Setting, User};
 use crate::settings::{Branding, ThemePreset};
 
@@ -44,6 +45,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             auth => json!({ "user": user.map(AuthUser::from) }),
             notifications => json!({ "unread_count": unread_count, "recent": recent }),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
+            demo => Demo::is_on(),
         })
     }
 

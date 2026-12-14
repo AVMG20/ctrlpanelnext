@@ -3,6 +3,7 @@ use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
+use crate::config::demo::Demo;
 use crate::http::handlers::auth::sessions;
 use crate::models::User;
 
@@ -30,6 +31,14 @@ pub async fn create(Params(token): Params<String>, Query(ResetLink { email }): Q
 }
 
 pub async fn store(passwords: Passwords<User>, Valid(form): Valid<NewPassword>) -> laravel::Result<Redirect> {
+    if Demo::protects(&form.email) {
+        inertia::flash(
+            "warning",
+            "The demo accounts keep their password, so the demo works for everyone.",
+        )?;
+        return Ok(redirect!(sessions::create));
+    }
+
     passwords.reset(&form.email, &form.token, &form.password).await?;
 
     Ok(redirect!(sessions::create).with("status", "Your password has been reset."))

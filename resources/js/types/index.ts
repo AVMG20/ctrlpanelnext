@@ -28,6 +28,8 @@ export interface SharedProps {
     auth: { user: AuthUser | null };
     notifications: { unread_count: number; recent: AppNotification[] };
     status: string | null;
+    /** A public demo: one-click sign-in, demo accounts that can't be changed, a daily reset. */
+    demo: boolean;
 }
 
 export interface FlashMessages {

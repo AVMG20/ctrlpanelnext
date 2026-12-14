@@ -16,6 +16,7 @@ import {
 
 import AppLogo from '@/components/AppLogo.vue';
 import AppToaster from '@/components/AppToaster.vue';
+import DemoBadge from '@/components/DemoBadge.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
 import SidebarNav from '@/components/SidebarNav.vue';
 import UserMenu from '@/components/UserMenu.vue';
@@ -96,6 +97,7 @@ const infrastructure: NavItem[] = [
                 <div class="min-w-0 flex-1 text-sm text-muted-foreground">
                     <slot name="header">Administration</slot>
                 </div>
+                <DemoBadge />
                 <NotificationBell />
                 <UserMenu compact />
             </header>

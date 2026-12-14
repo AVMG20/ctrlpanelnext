@@ -6,6 +6,7 @@ import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import AppToaster from '@/components/AppToaster.vue';
 import BalancePill from '@/components/BalancePill.vue';
+import DemoBadge from '@/components/DemoBadge.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
 import SidebarNav from '@/components/SidebarNav.vue';
 import UserMenu from '@/components/UserMenu.vue';
@@ -60,6 +61,7 @@ const adminItems: NavItem[] = [{ title: 'Admin', href: '/admin', icon: Shield }]
                 <div class="min-w-0 flex-1 text-sm text-muted-foreground">
                     <slot name="header" />
                 </div>
+                <DemoBadge />
                 <BalancePill class="hidden sm:inline-flex" />
                 <NotificationBell />
                 <UserMenu compact />
