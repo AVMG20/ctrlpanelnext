@@ -45,6 +45,10 @@ ENV APP_ENV=production \
     SESSION_DRIVER=database \
     MAIL_MAILER=log
 
+# mimalloc otherwise commits its arenas up front and holds freed pages, about 12 MB per idle process.
+ENV MIMALLOC_ARENA_EAGER_COMMIT=0 \
+    MIMALLOC_PURGE_DELAY=0
+
 USER app
 EXPOSE 8000
 ENTRYPOINT ["tini", "--", "sh", "/app/entrypoint.sh"]
